@@ -4,8 +4,8 @@
 
 **aind-ephys-pipeline** is an electrophysiology analysis pipeline built with
 [SpikeInterface](https://github.com/SpikeInterface/spikeinterface) and [Nextflow](https://www.nextflow.io/).
-It takes an extracellular electrophysiology session (AIND, SpikeGLX, Open Ephys, NWB or any
-SpikeInterface-readable format), splits it into independent jobs per probe and shank, and runs
+It takes an extracellular electrophysiology session (AIND, SpikeGLX, Open Ephys or NWB), splits it
+into independent jobs per probe and shank, and runs
 preprocessing, spike sorting (Kilosort2.5, Kilosort4, SpykingCircus2, Lupin or DARTsort), postprocessing,
 curation, visualization, quality control and NWB export. Every step runs in a container with a pinned
 copy of its code, so a pipeline version always produces the same processing. The pipeline runs with Docker,
@@ -13,19 +13,20 @@ Apptainer or Singularity.
 
 ## Pipeline summary
 
-1. Input: a sample sheet of streams (AIND Zarr read in place on S3; SpikeGLX, Open Ephys and NWB converted once to Zarr), each with an interval
-2. Preprocessing: split each stream into one job per shank and segment, then phase shift, highpass/bandpass filter, bad channel removal, common median reference or destriping, motion estimation ([`aind-ephys-preprocessing`](https://github.com/AllenNeuralDynamics/aind-ephys-preprocessing))
-3. Spike sorting with the selected sorter: [Kilosort2.5](https://github.com/AllenNeuralDynamics/aind-ephys-spikesort-kilosort25), [Kilosort4](https://github.com/AllenNeuralDynamics/aind-ephys-spikesort-kilosort4) (default), [SpykingCircus2](https://github.com/AllenNeuralDynamics/aind-ephys-spikesort-spykingcircus2), [Lupin](https://github.com/AllenNeuralDynamics/aind-ephys-spikesort-lupin) or [DARTsort](https://github.com/AllenNeuralDynamics/aind-ephys-spikesort-dartsort)
-4. Postprocessing: duplicate unit removal, waveforms, templates, amplitudes, locations, PCs, correlograms, template and quality metrics ([`aind-ephys-postprocessing`](https://github.com/AllenNeuralDynamics/aind-ephys-postprocessing))
-5. Curation: quality-metric thresholds, UnitRefine and Bombcell unit classification, SLAy merge suggestions ([`aind-ephys-curation`](https://github.com/AllenNeuralDynamics/aind-ephys-curation))
-6. Visualization: timeseries snippets, drift maps, motion plots and interactive sorting summaries ([`aind-ephys-visualization`](https://github.com/AllenNeuralDynamics/aind-ephys-visualization))
-7. AIND metadata: processing.json, data_description.json and the visualization links, from small JSON files ([`aind-ephys-results-collector`](https://github.com/AllenNeuralDynamics/aind-ephys-results-collector)); every job's results are published as soon as they are ready
-8. Quality control per job ([`aind-ephys-processing-qc`](https://github.com/AllenNeuralDynamics/aind-ephys-processing-qc))
-9. Quality control collection ([`aind-ephys-qc-collector`](https://github.com/AllenNeuralDynamics/aind-ephys-qc-collector))
-10. NWB ecephys export: session metadata, raw and/or LFP data ([`aind-ecephys-nwb`](https://github.com/AllenNeuralDynamics/aind-ecephys-nwb))
-11. NWB units export: add the sorted units to the NWB files ([`aind-units-nwb`](https://github.com/AllenNeuralDynamics/aind-units-nwb))
+1. Input: a sample sheet with one row per session (AIND on S3 read in place; local AIND, SpikeGLX, Open Ephys and NWB staged into the tasks), with the streams to skip and an interval
+2. Job dispatch: find the session's AP streams and split them into one job per shank and segment ([`aind-ephys-job-dispatch`](https://github.com/AllenNeuralDynamics/aind-ephys-job-dispatch))
+3. Preprocessing: phase shift, highpass/bandpass filter, bad channel removal, common median reference or destriping, motion estimation ([`aind-ephys-preprocessing`](https://github.com/AllenNeuralDynamics/aind-ephys-preprocessing))
+4. Spike sorting with the selected sorter: [Kilosort2.5](https://github.com/AllenNeuralDynamics/aind-ephys-spikesort-kilosort25), [Kilosort4](https://github.com/AllenNeuralDynamics/aind-ephys-spikesort-kilosort4) (default), [SpykingCircus2](https://github.com/AllenNeuralDynamics/aind-ephys-spikesort-spykingcircus2), [Lupin](https://github.com/AllenNeuralDynamics/aind-ephys-spikesort-lupin) or [DARTsort](https://github.com/AllenNeuralDynamics/aind-ephys-spikesort-dartsort)
+5. Postprocessing: duplicate unit removal, waveforms, templates, amplitudes, locations, PCs, correlograms, template and quality metrics ([`aind-ephys-postprocessing`](https://github.com/AllenNeuralDynamics/aind-ephys-postprocessing))
+6. Curation: quality-metric thresholds, UnitRefine and Bombcell unit classification (written into the analyzer), SLAy merge suggestions ([`aind-ephys-curation`](https://github.com/AllenNeuralDynamics/aind-ephys-curation))
+7. Visualization: timeseries snippets, drift maps, motion plots and interactive sorting summaries ([`aind-ephys-visualization`](https://github.com/AllenNeuralDynamics/aind-ephys-visualization))
+8. AIND metadata: processing.json, data_description.json and the visualization links, from small JSON files ([`aind-ephys-results-collector`](https://github.com/AllenNeuralDynamics/aind-ephys-results-collector)); every job's results are published as soon as they are ready
+9. Quality control per job ([`aind-ephys-processing-qc`](https://github.com/AllenNeuralDynamics/aind-ephys-processing-qc))
+10. Quality control collection ([`aind-ephys-qc-collector`](https://github.com/AllenNeuralDynamics/aind-ephys-qc-collector))
+11. NWB ecephys export: session metadata, raw and/or LFP data ([`aind-ecephys-nwb`](https://github.com/AllenNeuralDynamics/aind-ecephys-nwb))
+12. NWB units export: add the sorted units to the NWB files ([`aind-units-nwb`](https://github.com/AllenNeuralDynamics/aind-units-nwb))
 
-Preprocessing runs once per sample sheet row; steps 3 to 6 and 8 run in parallel, one task per job (shank and segment). A `provenance.json` with the pipeline version, the run settings
+Job dispatch runs once per session; steps 3 to 7 and 9 run in parallel, one task per job (shank and segment). A `provenance.json` with the pipeline version, the run settings
 and the parameters used is written next to the results.
 
 ```mermaid
@@ -35,10 +36,10 @@ flowchart LR
 
     subgraph pipeline["main.nf (Nextflow)"]
         direction TB
-        prep["1. Input / conversion<br/>2. Preprocessing"]
-        sort["3. Spike sorting<br/>(KS2.5 / KS4 / SC2 / Lupin / DARTsort)"]
-        post["4. Postprocessing<br/>5. Curation<br/>6. Visualization"]
-        final["7. AIND metadata<br/>8-9. Quality control<br/>10-11. NWB export"]
+        prep["1. Input<br/>2. Job dispatch<br/>3. Preprocessing"]
+        sort["4. Spike sorting<br/>(KS2.5 / KS4 / SC2 / Lupin / DARTsort)"]
+        post["5. Postprocessing<br/>6. Curation<br/>7. Visualization"]
+        final["8. AIND metadata<br/>9-10. Quality control<br/>11-12. NWB export"]
 
         prep --> sort --> post --> final
     end
@@ -66,7 +67,7 @@ flowchart LR
 > container runtime (Docker, Apptainer or Singularity). The Kilosort2.5, Kilosort4 and DARTsort sorters need an
 > NVIDIA GPU.
 
-Run the pipeline from a sample sheet (one row per Zarr stream on S3, with the interval to work on; see
+Run the pipeline from a sample sheet (one row per session, with the streams to skip and the interval to work on; see
 [docs/usage.md](docs/usage.md#input)) with Docker:
 
 ```bash

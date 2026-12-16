@@ -9,8 +9,6 @@ import argparse
 import sys
 import json
 import numpy as np
-import pandas as pd
-from types import SimpleNamespace
 import time
 import logging
 from pathlib import Path
@@ -20,9 +18,7 @@ import spikeinterface as si
 import spikeinterface.preprocessing as spre
 
 # AIND
-from aind_data_schema.core.processing import DataProcess
 from aind_data_schema.core.quality_control import QualityControl
-from aind_metadata_upgrader.processing.v1v2 import ProcessingV1V2
 
 from quality_control_qc_utils import (
     load_preprocessed_recording,
@@ -35,8 +31,25 @@ from quality_control_qc_utils import (
     generate_event_qc,
 )
 
+
+def value(text):
+    """A parameter value as given on the command line: null, true/false, a number, or text."""
+    if text == "null":
+        return None
+    if text in ("true", "false"):
+        return text == "true"
+    for number in (int, float):
+        try:
+            return number(text)
+        except ValueError:
+            pass
+    return text
+
+
 cli = argparse.ArgumentParser(description="quality_control step of the AIND ephys pipeline")
 cli.add_argument("--session", dest="session", required=True)
+# the raw session (behavior files for the event metrics); missing when the streams are read in place by URI
+cli.add_argument("--data", dest="data", required=True)
 cli.add_argument("--job", dest="job", nargs="+", required=True)
 # outputs of this job's steps (the job's own recording only)
 cli.add_argument("--preprocessed", dest="preprocessed", nargs="*", default=[])
@@ -47,6 +60,12 @@ cli.add_argument("--curation", dest="curation", nargs="*", default=[])
 cli.add_argument("--unit-labels", dest="unit_labels", nargs="*", default=[])
 cli.add_argument("--visualization", dest="visualization", nargs="*", default=[])
 cli.add_argument("--data-process", dest="data_process", nargs="*", default=[])
+# step parameters: one flag per value (defaults in nextflow.config)
+cli.add_argument("--quality_control.compute_event_metrics", type=value, required=True)
+cli.add_argument("--quality_control.min_duration_allow_failed", type=value, required=True)
+cli.add_argument("--global_job_kwargs.chunk_duration", type=value, required=True)
+cli.add_argument("--global_job_kwargs.progress_bar", type=value, required=True)
+cli.add_argument("--global_job_kwargs.mp_context", type=value, required=True)
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli_args = cli.parse_args()
 
@@ -59,8 +78,9 @@ def run() -> None:
     """Entrypoint for the quality control step."""
     t_qc_start_all = time.perf_counter()
 
-    COMPUTE_EVENT_METRIC = True
-    MIN_DURATION_ALLOW_FAILED = 0.0
+    args = vars(cli_args)
+    COMPUTE_EVENT_METRIC = args["quality_control.compute_event_metrics"]
+    MIN_DURATION_ALLOW_FAILED = float(args["quality_control.min_duration_allow_failed"])
 
     # setup logging before any other logging call
     logging.basicConfig(level="INFO", stream=sys.stdout, format="%(message)s")
@@ -85,7 +105,8 @@ def run() -> None:
 
     # parallel jobs: the task's CPUs
     N_JOBS = cli_args.n_jobs
-    job_kwargs = dict(n_jobs=N_JOBS, progress_bar=False, mp_context="spawn")
+    global_job_kwargs = {key: args[f"global_job_kwargs.{key}"] for key in ("chunk_duration", "progress_bar", "mp_context")}
+    job_kwargs = {**global_job_kwargs, "n_jobs": N_JOBS}
     si.set_global_job_kwargs(**job_kwargs)
 
     # this job's processed outputs (preprocessed_<rec>, postprocessed_<rec>.zarr, ...) are staged in the task directory
@@ -108,28 +129,14 @@ def run() -> None:
 
     processing = None
     visualization_output = None
+    channel_labels_by_recording = {}
     if ecephys_sorted_folder is not None:
-        # data processes of this job's steps, named as the results collector names them in processing.json
-        # ("<name> - <recording>"); QC reads only the preprocessing channel labels from them
-        data_process_files = [
-            p for p in map(Path, cli_args.data_process) if "data_process" in p.name and p.name.endswith(".json")
-        ]
-        if len(data_process_files) > 0:
-            try:
-                processing_upgrader = ProcessingV1V2()
-                data_processes = []
-                for json_file in data_process_files:
-                    stream_name = "_".join(json_file.stem.split("_")[3:])
-                    with open(json_file) as f:
-                        data_process_data = json.load(f)
-                    if "code" not in data_process_data:
-                        data_process_data = processing_upgrader._convert_v1_process_to_v2(data_process_data, stage="Processing")
-                    data_process_data["name"] = f"{data_process_data['name']} - {stream_name}"
-                    data_processes.append(DataProcess(**data_process_data))
-                processing = SimpleNamespace(data_processes=data_processes)
-            except Exception as e:
-                exit_codes.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
-                logging.info(f"Failed to load data processes")
+        # channel labels of this job's recording, from its preprocessing data process
+        for p in map(Path, cli_args.data_process):
+            if p.name.startswith("data_process_preprocessing_") and p.suffix == ".json":
+                channel_labels = json.loads(p.read_text()).get("output_parameters", {}).get("channel_labels")
+                if channel_labels is not None:
+                    channel_labels_by_recording[p.stem[len("data_process_preprocessing_"):]] = np.array(channel_labels)
 
         # visualization links of this job's recording, as in the results collector's visualization_output.json
         visualization_json_files = [
@@ -154,7 +161,10 @@ def run() -> None:
                 data_description = json.load(f)
             asset_name = data_description["name"]
 
-        harp_folder = [p for p in (ecephys_folder / "behavior").glob("**/raw.harp")]
+        # the behavior folder of the staged raw session (its contents, or the session folder itself)
+        raw_folder = Path(cli_args.data)
+        behavior_folders = [*raw_folder.glob("behavior"), *raw_folder.glob("*/behavior")]
+        harp_folder = [p for behavior_folder in behavior_folders for p in behavior_folder.glob("**/raw.harp")]
         if len(harp_folder) == 1:
             harp_folder = harp_folder[0]
             logging.info("Harp folder found")
@@ -231,23 +241,6 @@ def run() -> None:
                     exit_codes.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
                     # a job skipped in preprocessing or sorting has a placeholder instead of an analyzer
                     logging.info(f"\tNo sorting analyzer for {recording_name} (skipped). Only raw evaluations")
-            if sorting_analyzer is not None:
-                # curation labels as the results collector adds them to the analyzer (in memory only: the
-                # staged analyzer is an input and is not modified)
-                unit_labels_file = ecephys_sorted_folder / f"unit_labels_{recording_name}.csv"
-                if unit_labels_file.is_file():
-                    unit_labels_df = pd.read_csv(unit_labels_file, index_col=False)
-                    if len(unit_labels_df) == len(sorting_analyzer.unit_ids):
-                        for label in unit_labels_df.columns:
-                            values = unit_labels_df[label].values
-                            if "_label" in label:
-                                values = np.array(values).astype("str")
-                            sorting_analyzer.set_sorting_property(label, values, save=False)
-                            # backward-compatibility
-                            if label == "unitrefine_label":
-                                sorting_analyzer.set_sorting_property("decoder_label", values, save=False)
-                            if label == "unitrefine_probability":
-                                sorting_analyzer.set_sorting_property("decoder_probability", values, save=False)
             if recording_preprocessed is not None and sorting_analyzer is not None:
                 sorting_analyzer.set_temporary_recording(recording_preprocessed)
 
@@ -262,6 +255,7 @@ def run() -> None:
             recording_preprocessed=recording_preprocessed,
             processing=processing,
             visualization_output=visualization_output,
+            channel_labels=channel_labels_by_recording.get(recording_name),
         )
         all_metrics.extend(metrics_raw)
 
@@ -270,6 +264,7 @@ def run() -> None:
                 recording,
                 recording_name,
                 quality_control_fig_folder,
+                recording_preprocessed=recording_preprocessed,
                 relative_to=results_folder,
                 event_dict=event_dict,
                 event_keys=["licktime", "optogeneticstime"],
@@ -302,6 +297,7 @@ def run() -> None:
                 curation_json_file = ecephys_sorted_folder / f"curation_{recording_name}.json"
                 if not curation_json_file.is_file():
                     curation_json_file = None
+                unit_labels_file = ecephys_sorted_folder / f"unit_labels_{recording_name}.csv"
                 unit_metrics = generate_unit_yield_qc(
                     sorting_analyzer,
                     recording_name,
@@ -323,6 +319,9 @@ def run() -> None:
                     relative_to=results_folder,
                     raw_recording=recording,
                     curation_json_file=curation_json_file,
+                    # streaming (1.5.3 job_dispatch.streaming): the raw stream is read in place by URI
+                    add_recording_path_to_link="://" not in json.dumps(job_dict["recording_dict"]),
+                    unit_labels_file=unit_labels_file if unit_labels_file.is_file() else None,
                 )
                 all_metrics.extend(unit_metrics)
                 all_metrics.extend(firing_rate_metrics)

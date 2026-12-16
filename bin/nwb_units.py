@@ -19,6 +19,8 @@ import time
 import probeinterface as pi
 import spikeinterface as si
 
+import h5py
+import zarr
 from pynwb import NWBHDF5IO
 from pynwb.file import Device
 from hdmf_zarr import NWBZarrIO
@@ -63,13 +65,58 @@ cli_args = cli.parse_args()
 data_folder = Path(".")
 results_folder = Path(".")
 
+
+def remove_units_table(nwb_path: Path) -> None:
+    """Deletes the units table of an NWB file (zarr or HDF5) in place, if there is one."""
+    if nwb_path.is_dir():
+        if not (nwb_path / "units").is_dir():
+            return
+        shutil.rmtree(nwb_path / "units")
+        # .zmetadata would otherwise still list the deleted group
+        zarr.consolidate_metadata(str(nwb_path))
+        io_class = NWBZarrIO
+    else:
+        with h5py.File(nwb_path, "a") as f:
+            if "units" not in f:
+                return
+            # shortcut: HDF5 does not reclaim the space, run h5repack if file size matters
+            del f["units"]
+        io_class = NWBHDF5IO
+    with io_class(str(nwb_path), "r") as io:
+        assert io.read().units is None, f"Units table still present in {nwb_path.name}"
+    logging.info(f"\tRemoved existing units table from {nwb_path.name}")
+
 # unit properties to skip
 skip_unit_properties = [
     "KSLabel",
     "KSLabel_repeat",
     "ContamPct",
     "Amplitude",
+    # kept upstream only for backward compatibility: use unitrefine_label/unitrefine_probability
+    "decoder_label",
+    "decoder_probability",
 ]
+
+INTER_SAMPLE_SHIFT_DESCRIPTION = (
+    "Sampling time offset of the channel within a sample period (ADC multiplexing), as a fraction of a sample."
+)
+
+UNIT_PROPERTY_DESCRIPTIONS = {
+    "original_unit_id": "Unit ID in the spike sorting output (after curation).",
+    "device_name": "Name of the probe device the unit was recorded from.",
+    "shank": "Shank (channel group) the unit was recorded from. Empty for single-shank probes.",
+    "amplitude": "Peak-to-peak amplitude of the unit template on its main channel, in microvolts.",
+    "depth": "Estimated depth of the unit along the probe axis (same as estimated_y), in micrometers.",
+    "estimated_x": "Estimated x position of the unit on the probe (SpikeInterface unit_locations), in micrometers.",
+    "estimated_y": "Estimated y position of the unit on the probe (SpikeInterface unit_locations), in micrometers.",
+    "estimated_z": "Estimated z position of the unit (SpikeInterface unit_locations), in micrometers.",
+    "extremum_channel_index": "Index of the channel with the largest template amplitude (extremum channel).",
+    "main_channel_id": "ID of the main channel for for each unit.",
+    "default_qc": "Whether the unit passes the default quality-control metric thresholds.",
+    "bombcell_label": "Unit label from Bombcell curation (e.g. good, mua, noise, non_soma).",
+    "unitrefine_label": "Unit label from the UnitRefine classifiers (e.g. noise, sua, mua).",
+    "unitrefine_probability": "Probability associated with the UnitRefine label.",
+}
 
 
 def run():
@@ -159,17 +206,12 @@ def run():
         stream_names = []
 
         # these dictionaries are used to check if recordings from the same block, but from different streams
-        # or groups have the same sampling frequency and number of channels
-        # if not, we skip writing waveform_means and standard_deviations since they require the same
-        # shape across all units
+        # or groups have the same sampling frequency and to find the number of sparse channels per unit:
+        # waveform_means and standard_deviations require the same shape across all units
         recording_sampling_frequencies = {}
-        recording_num_channels = {}
-        recording_num_channels_all = {}
+        # (block, recording) -> list of (max sparse channels per unit, num analyzer channels), one per stream/group
+        analyzer_num_channels = {}
         write_waveforms = {}
-        aggregate_groups = {}
-        # since we load recordings here, we keep a list of recordings associated to each recording name
-        # as we might need it when it comes to aggregating groups
-        recordings_associated_to_recording_name = {}
         # (block, recording) pairs that actually exist: not all streams/recordings are present in every block
         existing_block_recordings = set()
         for recording_name in recording_names:
@@ -178,13 +220,11 @@ def run():
                 recording_str = recording_name.split("_")[-2]
                 group_str = recording_name.split("_")[-1]
                 stream_name = "_".join(recording_name.split("_")[1:-2])
-                recording_name_no_group = "_".join(recording_name.split("_")[:-1])
             else:
                 block_str = recording_name.split("_")[0]
                 recording_str = recording_name.split("_")[-1]
                 stream_name = "_".join(recording_name.split("_")[1:-1])
                 group_str = ""
-                recording_name_no_group = recording_name
 
             existing_block_recordings.add((block_str, recording_str))
             if block_str not in block_ids:
@@ -196,29 +236,25 @@ def run():
             if group_str not in group_ids:
                 group_ids.append(group_str)
 
-            # load the recording and check sampling rate and number of channels
+            # load the recording and check sampling rate and number of sparse channels
             recording_job_dict = None
-            recording_job_dicts_all = []
             for job_dict in job_dicts:
-                if recording_name_no_group in job_dict["recording_name"]:
-                    recording_job_dicts_all.append(job_dict)
                 if recording_name == job_dict["recording_name"]:
                     recording_job_dict = job_dict
-            if len(recording_job_dicts_all) > 0 and recording_job_dict is not None:
-                recording = exit_codes.retry_transient(si.load, recording_job_dict["recording_dict"], base_folder=data_folder)
-                recording_list = [exit_codes.retry_transient(si.load, job_dict["recording_dict"], base_folder=data_folder) for job_dict in recording_job_dicts_all]
-                recordings_associated_to_recording_name[recording_name] = recording_list
-                if (block_str, recording_str) not in recording_sampling_frequencies:
-                    recording_sampling_frequencies[(block_str, recording_str)] = {}
-                if (block_str, recording_str) not in recording_num_channels:
-                    recording_num_channels[(block_str, recording_str)] = {}
-                if (block_str, recording_str) not in recording_num_channels_all:
-                    recording_num_channels_all[(block_str, recording_str)] = {}
-                recording_sampling_frequencies[(block_str, recording_str)][stream_name] = recording.sampling_frequency
-                recording_num_channels[(block_str, recording_str)][(stream_name, group_str)] = recording.get_num_channels()
-                recording_num_channels_all[(block_str, recording_str)][stream_name] = sum([r.get_num_channels() for r in recording_list])
-            else:
+                    break
+            if recording_job_dict is None:
                 logging.info(f"Couldn't find job dict for {recording_name}")
+                continue
+            key = (block_str, recording_str)
+            recording = exit_codes.retry_transient(si.load, recording_job_dict["recording_dict"], base_folder=data_folder)
+            recording_sampling_frequencies.setdefault(key, {})[stream_name] = recording.sampling_frequency
+            analyzer_lazy = exit_codes.retry_transient(si.load, analyzers[recording_name], lazy=True)
+            num_analyzer_channels = analyzer_lazy.get_num_channels()
+            if analyzer_lazy.sparsity is None:
+                num_sparse_channels = num_analyzer_channels
+            else:
+                num_sparse_channels = int(analyzer_lazy.sparsity.mask.sum(axis=1).max())
+            analyzer_num_channels.setdefault(key, {})[recording_name] = (num_sparse_channels, num_analyzer_channels)
 
         # We first check the sampling frequencies across streams.
         # If sampling frequencies for different streams, do not write waveforms for the block/recording, because they
@@ -231,33 +267,23 @@ def run():
                 write_waveforms[key] = False
             else:
                 write_waveforms[key] = True
-        # Here we check the number of channels across streams, we have 3 options:
-        # 1. there are no channel groups OR there are channel groups with same number of channels for each stream
-        #    (.e.g, 2 NP2.0-4shank in the same experiment/recording --> each group has 96 electrodes)
-        # 2. there are channel groups, but in the same experiment/recording there is a mix of probes with/without groups,
-        #    but the sum of channels per probe is the same
-        #    (e.g. 1 NP2.0-4shank and 1 NP1.0 --> each shank has 96 electrodes, but the second probe has 384
-        # 3. there are channel groups/probes with incompatible number of channels.
-        #    (e.g., a 32-channel probe and a 384-channel probe in the same experiment/recording)
-        # For case 1, we can write waverorm_means/stds for individual groups only (96-channels)
-        # For case 2, we need to aggregate groups and pad waveforms with zeros
-        # For case 3, we cannot write waveforms
-        for key, num_channels in recording_num_channels.items():
-            if write_waveforms[key]:
-                if len(np.unique(list(num_channels.values()))) == 1:
-                    write_waveforms[key] = True
-                    aggregate_groups[key] = False
-                else:
-                    for key_all, num_channels_all in recording_num_channels_all.items():
-                        if len(np.unique(list(num_channels_all.values()))) == 1:
-                            write_waveforms[key] = True
-                            aggregate_groups[key] = True
-                        else:
-                            logging.info(
-                                f"Recordings from different blocks/groups have different number of channels: {recording_num_channels}"
-                            )
-                            write_waveforms[key] = False
-                            aggregate_groups[key] = False
+
+        # Templates are written sparse: every unit gets the same number of channels, i.e. the maximum
+        # number of sparse channels across streams/groups of the block/recording.
+        # If a stream/group has fewer channels than that (e.g., a 32-channel probe next to a 384-channel probe),
+        # we cannot write waveforms.
+        num_channels_max = {}
+        for key, num_channels in analyzer_num_channels.items():
+            num_channels_max[key] = max(n_sparse for n_sparse, _ in num_channels.values())
+            logging.info(f"Sparse templates for {key}: writing {num_channels_max[key]} channels per unit")
+            for name, (n_sparse, n_total) in num_channels.items():
+                logging.info(f"\t{name}: max sparse channels {n_sparse}, total channels {n_total}")
+            if num_channels_max[key] > min(n_total for _, n_total in num_channels.values()):
+                logging.info(
+                    f"Max number of sparse channels ({num_channels_max[key]}) exceeds the number of channels of "
+                    f"some streams/groups for {key}: {num_channels}. Skipping waveforms."
+                )
+                write_waveforms[key] = False
 
         block_ids = sorted(block_ids)
         recording_ids = sorted(recording_ids)
@@ -317,11 +343,14 @@ def run():
                         ecephys_session_folder
                     )
 
+                # an input NWB from a previous run (e.g. curation pipeline) has a units table to replace
+                remove_units_table(nwbfile_output_path)
+
                 with io_class(str(nwbfile_output_path), "a") as append_io:
                     nwbfile = append_io.read()
 
                     added_stream_names = []
-                    for stream_index, stream_name in enumerate(streams_to_process):
+                    for stream_name in streams_to_process:
                         stream_str = str(stream_name)
                         for group_str in group_ids:
                             recording_name = f"{block_str}_{stream_name}_{recording_str}"
@@ -423,6 +452,7 @@ def run():
                             electrode_metadata = dict(
                                 Ecephys=dict(
                                     Device=[dict(name=probe_device_name)],
+                                    Electrodes=[dict(name="inter_sample_shift", description=INTER_SAMPLE_SHIFT_DESCRIPTION)],
                                 )
                             )
 
@@ -458,14 +488,14 @@ def run():
                                     )
                                     continue
 
-                            # Add unit properties (UUID and probe info, ks_unit_id)
+                            # Add unit properties (UUID and probe info, original_unit_id)
                             unit_uuids = [str(uuid4()) for u in sorting_curated.unit_ids]
                             sorting_curated.set_property(
                                 "device_name", [probe_device_name] * sorting_curated.get_num_units()
                             )
                             sorting_curated.set_property("shank", [group_str] * sorting_curated.get_num_units())
                             sorting_curated.set_property("unit_name", unit_uuids)
-                            sorting_curated.set_property("ks_unit_id", sorting_curated.unit_ids)
+                            sorting_curated.set_property("original_unit_id", sorting_curated.unit_ids)
 
                             # Add 'amplitude' property
                             amplitudes = si.get_template_amplitude_on_main_channel(analyzer, peak_mode="peak_to_peak", with_dict=False)
@@ -485,6 +515,9 @@ def run():
                                 logging.info(f"\tSelecting {STUB_UNITS} units for testing")
                                 stub_unit_ids = sorting_curated.unit_ids[:STUB_UNITS]
                                 sorting_curated = sorting_curated.select_units(stub_unit_ids)
+                                # select_units() copies only the loaded extensions: load what the units table reads
+                                for extension_name in ("templates", "quality_metrics", "template_metrics"):
+                                    analyzer.get_extension(extension_name)
                                 analyzer = analyzer.select_units(stub_unit_ids)
 
                             logging.info(f"\tAdding {len(sorting_curated.unit_ids)} units from {recording_name}")
@@ -495,15 +528,6 @@ def run():
 
                             # the run's spike sorter
                             units_description = f"Units from {cli_args.sorter.capitalize()}"
-
-                            recording_list = recordings_associated_to_recording_name[recording_name]
-                            if aggregate_groups[(block_str, recording_str)]:
-                                # Add channel properties (group_name property to associate electrodes with group)
-                                if aggregate_groups[(block_str, recording_str)] and len(recording_list) > 1:
-                                    logging.info(f"Aggregating {len(recording_list)} for {recording_name}")
-                                    recording = si.aggregate_channels(recording_list)
-                                else:
-                                    recording = recording_list[0]
 
                             channel_groups = recording.get_channel_groups()
                             if group_str == "":
@@ -537,8 +561,10 @@ def run():
                                 nwbfile=nwbfile,
                                 metadata=electrode_metadata,
                                 skip_properties=skip_unit_properties,
+                                property_descriptions=dict(UNIT_PROPERTY_DESCRIPTIONS),
                                 units_description=units_description,
                                 write_waveforms=write_waveforms[(block_str, recording_str)],
+                                num_channels_max=num_channels_max.get((block_str, recording_str)),
                             )
                     logging.info(f"Added {len(added_stream_names)} streams")
 

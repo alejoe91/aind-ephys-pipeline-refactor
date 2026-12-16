@@ -69,8 +69,12 @@ cli.add_argument("--postprocessed", dest="postprocessed", nargs="*", default=[])
 cli.add_argument("--unit-labels", dest="unit_labels", nargs="*", default=[])
 cli.add_argument("--data-process-spikesorting", dest="data_process_spikesorting", nargs="*", default=[])
 # step parameters: one flag per value (defaults in nextflow.config)
+cli.add_argument("--global_job_kwargs.chunk_duration", type=value, required=True)
+cli.add_argument("--global_job_kwargs.progress_bar", type=value, required=True)
+cli.add_argument("--global_job_kwargs.mp_context", type=value, required=True)
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli.add_argument("--pipeline-url", dest="pipeline_url", required=True)   # recorded as the code URL in the processing metadata
+cli.add_argument("--pipeline-version", dest="pipeline_version", required=True)   # recorded as the code version
 cli_args = cli.parse_args()
 
 # Nextflow stages every input into the task directory; outputs are written there too
@@ -84,11 +88,13 @@ def run() -> None:
     """Entrypoint for the visualization step."""
     args = vars(cli_args)
     # plot settings (constants)
+    global_job_kwargs = {
+        "chunk_duration": args["global_job_kwargs.chunk_duration"],
+        "progress_bar": args["global_job_kwargs.progress_bar"],
+        "mp_context": args["global_job_kwargs.mp_context"],
+    }
     visualization_params = {
-        "job_kwargs": {
-            "chunk_duration": "1s",
-            "progress_bar": False,
-        },
+        "job_kwargs": {},
         "timeseries": {
             "n_snippets_per_segment": 2,
             "snippet_duration_s": 0.5,
@@ -133,7 +139,7 @@ def run() -> None:
 
     data_process_prefix = "data_process_visualization"
 
-    job_kwargs = visualization_params.pop("job_kwargs")
+    job_kwargs = {**global_job_kwargs, **visualization_params.pop("job_kwargs", {})}
     job_kwargs["n_jobs"] = N_JOBS
     si.set_global_job_kwargs(**job_kwargs)
 
@@ -228,6 +234,7 @@ def run() -> None:
 
         # use spike locations
         skip_drift = False
+        recording = None
         spike_locations_available = False
         # use spike locations
         analyzer_folder = None
@@ -325,7 +332,7 @@ def run() -> None:
                     vertical_lines  = np.cumsum(
                         [recording.get_num_samples(segment_index=i) 
                          for i in range(recording.get_num_segments() - 1)]
-                    ) / sampling_frequency
+                    ) / recording.sampling_frequency
             else:
                 num_segments = recording.get_num_segments()
                 vertical_lines = []
@@ -463,14 +470,19 @@ def run() -> None:
         else:
             logging.info(f"\tPreprocessed timeseries not avaliable")
 
-        fs = recording.sampling_frequency
+        if recording is None:
+            # drift recording could not be loaded: fall back to a timeseries layer
+            recording = next(iter(recording_full_loaded.values()), None)
+        if recording is None:
+            logging.info("\tNo recording could be loaded. Skipping traces")
+        num_segments_ts = recording.get_num_segments() if recording is not None else 0
         n_snippets_per_seg = visualization_params["timeseries"]["n_snippets_per_segment"]
 
         max_full_layers = len(recording_full_dict)
         max_proc_layers = len(recording_proc_dict) if recording_proc_dict is not None else 0
         max_num_layers = max(max_full_layers, max_proc_layers)
 
-        for segment_index in range(recording.get_num_segments()):
+        for segment_index in range(num_segments_ts):
             traces_figsize = (int(5 * max_num_layers), int(5 * n_snippets_per_seg))
             fig_ts, axs_ts = plt.subplots(
                 ncols=n_snippets_per_seg,
@@ -715,6 +727,7 @@ def run() -> None:
             experimenters=["AIND Pipeline"],
             code=Code(
                 url=cli_args.pipeline_url,
+                version=cli_args.pipeline_version,
                 parameters=visualization_params
             ),
             start_date_time=datetime_start_visualization,

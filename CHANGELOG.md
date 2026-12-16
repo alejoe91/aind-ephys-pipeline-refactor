@@ -4,6 +4,56 @@ All notable changes to the pipeline are documented in this file. The format is b
 
 ## [Unreleased]
 
+Alignment with the 1.5.3 pipeline: one sample sheet row per session, the job dispatch step is back, and the step code
+is rebased on the 1.5.3 step pins.
+
+### Changed
+
+- The sample sheet has one row per session: `id,input,path,skip_streams,start,end` (`assets/schema_input.json`).
+  `input` is `aind`, `spikeglx`, `openephys` or `nwb`; `path` is the session folder (`s3://` or an absolute path) or
+  the `.nwb` file; `skip_streams` is a `;`-separated list of substrings, and streams whose name contains one of them
+  are not processed; `start` / `end` (seconds) apply to every stream. A run takes exactly one row (the pipeline stops
+  otherwise); several sessions per run are planned.
+- Job dispatch (`EPHYS_JOB_DISPATCH`, `bin/job_dispatch.py`, a port of aind-ephys-job-dispatch) replaces the per-row
+  planner: once per session, it finds the AP streams and their LFP streams, leaves out NI-DAQ, LFP and sync streams,
+  the `skip_streams` matches and the streams without a probe, applies the interval, the timestamps strategy and
+  `job_dispatch_min_recording_duration`, and writes one `job_<recording>.json` per segment and shank.
+- An AIND session on `s3://` is read in place: its Zarr streams are listed and read by URI, and only its metadata
+  JSON files are staged. Every other session (a local AIND folder, SpikeGLX, Open Ephys, NWB) is staged as
+  `ecephys_data/<name>` into every task that reads raw data: job dispatch, preprocessing, postprocessing,
+  visualization, quality control, `NWB_LFP`, `NWB_ECEPHYS` and `NWB_UNITS` (a symlink locally, a copy on AWS Batch).
+- `preprocessing_split_segments` / `preprocessing_split_groups` / `preprocessing_skip_timestamps_check` are now
+  `job_dispatch_split_segments`, `job_dispatch_split_groups` and `job_dispatch_timestamps_strategy` (`skip`, `reset`
+  or `drop`; default `reset`), plus `job_dispatch_min_recording_duration` (default `-1`: keep every recording).
+- New parameters: `global_job_kwargs_chunk_duration` (`1s`), `global_job_kwargs_progress_bar` (`false`) and
+  `global_job_kwargs_mp_context` (`forkserver`), passed to every step that runs parallel jobs; per sorter
+  `<sorter>_skip_motion_correction`, `<sorter>_min_drift_channels` and `<sorter>_raise_if_fails` (`true`; `false`
+  skips a job whose sort failed), and `dartsort_use_preprocessing_motion` (`true`); `preprocessing_artifacts_*`
+  (artifact removal, by default saturation detection); `quality_control_compute_event_metrics` (`true`) and
+  `quality_control_min_duration_allow_failed` (300 s).
+- `<sorter>_min_drift_channels` is 64 for every sorter (was 96 for Kilosort4 and Kilosort2.5).
+- The step code is rebased on the 1.5.3 step pins: DARTsort no longer forces `matching_threshold` 8.0 and
+  `subsampling_presence` 0.1 and receives the preprocessing motion (`si_motion`); every step uses the `forkserver`
+  start method by default; postprocessing has the 1.5.3 motion logic; quality control has the 1.5.3 fixes; the NWB
+  units have sparse waveforms and column descriptions.
+- Curation writes the unit labels (`default_qc`, `unitrefine_*`, `bombcell_label`, `decoder_*`) into the analyzer in
+  place, and `postprocessed/<recording>.zarr` is published from curation's output, so it carries them. The analyzers
+  of skipped jobs are no longer published.
+- Provenance: the `Code` of every data process in `processing.json` records the pipeline version, and
+  `provenance.json` adds `pipeline_commit`, `pipeline_revision` and `container_tag`.
+- `manifest.version` is 1.5.3, the tag of the container images.
+- New `codeocean` profile: only the Figpack environment (`FIGPACK_API_KEY`, `FIGPACK_BUCKET`, `FIGPACK_UPLOAD`) for
+  AWS Batch, which has no `envWhitelist`, as in the 1.5 pipeline.
+
+### Removed
+
+- The Zarr conversion: `EPHYS_CONVERT`, `bin/convert_to_zarr.py` and the `raw/` folder of the results.
+- The per-row planner: `EPHYS_PLAN`, `bin/plan_jobs.py` and `bin/recording_jobs.py`.
+- The sample sheet columns `format` (now `input`) and `stream` (now `skip_streams`).
+- `preprocessing_motion_win_step_norm` and `preprocessing_motion_win_scale_norm`.
+
+## [Unreleased]
+
 Refactor of the pipeline into the nf-core layout: how the pipeline is laid out, configured and run has changed.
 
 ### Changed

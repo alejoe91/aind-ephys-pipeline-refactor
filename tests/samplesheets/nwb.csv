@@ -1,2 +1,2 @@
-id,format,path,stream,start,end
+id,input,path,skip_streams,start,end
 cshl047,nwb,<s3:// or https:// location of sub-CSHL047_ses-2d5f6d81-38c4-4bdc-ac3c-302ea4d5f46e_desc-raw_ecephys.nwb>,,0,300

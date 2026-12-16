@@ -1,12 +1,13 @@
-// One job (a recording segment / shank of a sample sheet row, planned by EPHYS_PLAN): phase shift, filtering, denoising
+// One job (a recording segment / shank of a sample sheet row, written by EPHYS_JOB_DISPATCH): phase shift, filtering, denoising
 // and motion correction (aind-ephys-preprocessing). Every output is named after the job's recording.
 process EPHYS_PREPROCESSING {
     tag "${meta.id}"
     label 'process_high'
 
     input:
-    tuple val(meta), path(job)                    // job_<recording>.json (its stream is read in place)
+    tuple val(meta), path(job)                    // job_<recording>.json
     path session, stageAs: 'ecephys_session/*'   // the session's metadata files (data_description.json, ...)
+    path data, stageAs: 'ecephys_data/*'         // the raw session (staged; empty when its streams are read in place by URI)
 
     output:
     // the job's preprocessed recording, in one item: the recording (folder + description), the binary description,
@@ -30,6 +31,10 @@ process EPHYS_PREPROCESSING {
         --job ${job} \\
         --n-jobs ${task.cpus} \\
         --pipeline-url ${workflow.manifest.homePage} \\
+        --pipeline-version '${workflow.manifest.version}' \\
+        --global_job_kwargs.chunk_duration '${params.global_job_kwargs_chunk_duration}' \\
+        --global_job_kwargs.progress_bar '${params.global_job_kwargs_progress_bar}' \\
+        --global_job_kwargs.mp_context '${params.global_job_kwargs_mp_context}' \\
         --filter_type '${params.preprocessing_filter_type}' \\
         --remove_out_channels '${params.preprocessing_remove_out_channels}' \\
         --remove_bad_channels '${params.preprocessing_remove_bad_channels}' \\
@@ -42,11 +47,12 @@ process EPHYS_PREPROCESSING {
         --default_preprocessing_pipeline.detect_and_remove_bad_channels.seed '${params.preprocessing_bad_channels_seed}' \\
         --default_preprocessing_pipeline.highpass_spatial_filter.n_channel_taper '${params.preprocessing_highpass_spatial_filter_n_channel_taper}' \\
         --default_preprocessing_pipeline.highpass_spatial_filter.agc_window_length_s '${params.preprocessing_highpass_spatial_filter_agc_window_length_s}' \\
+        --default_preprocessing_pipeline.detect_and_remove_artifacts.recording_to_detect '${params.preprocessing_artifacts_recording_to_detect}' \\
+        --default_preprocessing_pipeline.detect_and_remove_artifacts.method '${params.preprocessing_artifacts_method}' \\
+        --default_preprocessing_pipeline.detect_and_remove_artifacts.mode '${params.preprocessing_artifacts_mode}' \\
         --motion_correction.compute '${params.preprocessing_motion_compute}' \\
         --motion_correction.apply '${params.preprocessing_motion_apply}' \\
-        --motion_correction.preset '${params.preprocessing_motion_preset}' \\
-        --motion_correction.estimate_motion_kwargs.win_step_norm '${params.preprocessing_motion_win_step_norm}' \\
-        --motion_correction.estimate_motion_kwargs.win_scale_norm '${params.preprocessing_motion_win_scale_norm}'
+        --motion_correction.preset '${params.preprocessing_motion_preset}'
 
     echo "[${task.tag}] completed!"
     """

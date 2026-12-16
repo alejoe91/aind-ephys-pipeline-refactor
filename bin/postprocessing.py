@@ -85,8 +85,13 @@ cli.add_argument("--extensions.spike_locations.method", type=value, required=Tru
 cli.add_argument("--extensions.template_metrics.include_multi_channel_metrics", type=value, required=True)
 cli.add_argument("--extensions.quality_metrics.metric_names", type=value, nargs="+", required=True)
 cli.add_argument("--extensions.quality_metrics.metric_params.silhouette.method", type=value, nargs="+", required=True)
+cli.add_argument("--preprocessing.motion_correction.apply", type=value, required=True)   # preprocessing_motion_apply
+cli.add_argument("--global_job_kwargs.chunk_duration", type=value, required=True)
+cli.add_argument("--global_job_kwargs.progress_bar", type=value, required=True)
+cli.add_argument("--global_job_kwargs.mp_context", type=value, required=True)
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli.add_argument("--pipeline-url", dest="pipeline_url", required=True)   # recorded as the code URL in the processing metadata
+cli.add_argument("--pipeline-version", dest="pipeline_version", required=True)   # recorded as the code version
 cli_args = cli.parse_args()
 
 # Nextflow stages every input into the task directory; outputs are written there too
@@ -98,11 +103,18 @@ scratch_folder.mkdir(exist_ok=True)
 def run() -> None:
     """Entrypoint for the postprocessing step."""
     args = vars(cli_args)
+    global_job_kwargs = {
+        "chunk_duration": args["global_job_kwargs.chunk_duration"],
+        "progress_bar": args["global_job_kwargs.progress_bar"],
+        "mp_context": args["global_job_kwargs.mp_context"],
+    }
+    # the preprocessing motion correction parameters (interpolate_motion_kwargs is {} in the defaults)
+    motion_correction_params = {
+        "apply": args["preprocessing.motion_correction.apply"],
+        "interpolate_motion_kwargs": {},
+    }
     postprocessing_params = {
-        "job_kwargs": {
-            "chunk_duration": "1s",
-            "progress_bar": False,
-        },
+        "job_kwargs": {},
         "use_motion_corrected": args["use_motion_corrected"],
         "sparsity": {
             "method": args["sparsity.method"],
@@ -197,7 +209,7 @@ def run() -> None:
 
     data_process_prefix = "data_process_postprocessing"
 
-    job_kwargs = postprocessing_params.pop("job_kwargs")
+    job_kwargs = {**global_job_kwargs, **postprocessing_params.pop("job_kwargs", {})}
     job_kwargs["n_jobs"] = N_JOBS
     si.set_global_job_kwargs(**job_kwargs)
 
@@ -235,7 +247,7 @@ def run() -> None:
         postprocessing_notes = ""
         binary_json_file = preprocessed_folder / f"binary_{recording_name}.json"
         preprocessed_stem = f"preprocessed_{recording_name}"
-        motion_corrected_folder = preprocessed_folder / f"motion_{recording_name}"
+        motion_folder = preprocessed_folder / f"motion_{recording_name}"
 
         logging.info(f"\tProcessing {recording_name}")
         postprocessing_output_process_json = results_folder / f"{data_process_prefix}_{recording_name}.json"
@@ -270,42 +282,32 @@ def run() -> None:
             np.save(postprocessing_output_folder / "placeholder.npy", mock_array)
             continue
 
-        if USE_MOTION_CORRECTED and motion_corrected_folder is not None:
-            from spikeinterface.sortingcomponents.motion import (
-                InterpolateMotionRecording,
-                interpolate_motion,
-            )
-
-            logging.info("\tCorrecting for motion prior to postprocessing")
-            if not isinstance(recording, InterpolateMotionRecording):
-                logging.info("\t\tApplying motion interpolation")
-                motion_info = spre.load_motion_info(motion_corrected_folder)
-                interpolate_motion_kwargs = motion_info["parameters"]["interpolate_motion_kwargs"]
-                recording_bin_f = spre.astype(recording_bin, "float32")
-
-                recording_bin = interpolate_motion(
-                    recording_bin_f, motion=motion_info["motion"], **interpolate_motion_kwargs
-                )
-                # InterpolateMotion is not compatible with times.
-                # Removing time info for postprocessing
-                for rec_segment in recording_bin._recording_segments:
-                    if rec_segment.time_vector is not None:
-                        rec_segment.time_vector = None
-
-                if recording_lazy is not None:
-                    recording_lazy_f = spre.astype(recording_bin, "float32")
-                    recording_lazy = interpolate_motion(
-                        recording_lazy_f, motion=motion_info["motion"], **interpolate_motion_kwargs
-                    )
-                    # InterpolateMotion is not compatible with times.
-                    # Removing time info for postprocessing
-                    for rec_segment in recording_lazy._recording_segments:
-                        if rec_segment.time_vector is not None:
-                            rec_segment.time_vector = None
-            else:
+        has_motion = motion_folder.is_dir()
+        if USE_MOTION_CORRECTED:
+            if not has_motion:
+                logging.info("\tMotion not computed or failed: skipping motion correction")
+            elif motion_correction_params["apply"]:
                 logging.info("\tRecording is already interpolated")
+            elif recording_bin.get_num_segments() > 1:
+                logging.warning("\tMotion was estimated on concatenated segments: skipping motion correction")
+            else:
+                from spikeinterface.sortingcomponents.motion import interpolate_motion
 
-        # make sure we have spikesorted output for the block-stream
+                logging.info("\tCorrecting for motion prior to postprocessing")
+                motion = spre.load_motion_info(motion_folder)["motion"]
+                interpolate_motion_kwargs = motion_correction_params.get("interpolate_motion_kwargs", {})
+                recording_bin = interpolate_motion(
+                    spre.astype(recording_bin, "float32"),
+                    motion=motion,
+                    **interpolate_motion_kwargs
+                )
+                if recording_lazy is not None:
+                    recording_lazy = interpolate_motion(
+                        spre.astype(recording_lazy, "float32"),
+                        motion=motion,
+                        **interpolate_motion_kwargs
+                    )
+
         sorted_folder = spikesorted_folder / f"spikesorted_{recording_name}"
         if not sorted_folder.is_dir():
             raise FileNotFoundError(f"Spike sorted data for {recording_name} not found!")
@@ -437,6 +439,7 @@ def run() -> None:
             experimenters=["AIND Pipeline"],
             code=Code(
                 url=cli_args.pipeline_url,
+                version=cli_args.pipeline_version,
                 parameters=postprocessing_params
             ),
             start_date_time=datetime_start_postprocessing,

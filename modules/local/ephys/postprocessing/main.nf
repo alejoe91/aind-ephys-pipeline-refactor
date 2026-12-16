@@ -6,6 +6,7 @@ process EPHYS_POSTPROCESSING {
     input:
     tuple val(meta), path(job), path(preprocessed), path(binary), path(motion), path(spikesorted)
     path session, stageAs: 'ecephys_session/*'   // the session's metadata files (data_description.json, ...)
+    path data, stageAs: 'ecephys_data/*'         // the raw session (staged; empty when its streams are read in place by URI)
 
     output:
     tuple val(meta), path('postprocessed_*', arity: '1'), emit: postprocessed
@@ -29,7 +30,12 @@ process EPHYS_POSTPROCESSING {
         --spikesorted ${spikesorted} \\
         --n-jobs ${task.cpus} \\
         --pipeline-url ${workflow.manifest.homePage} \\
+        --pipeline-version '${workflow.manifest.version}' \\
+        --global_job_kwargs.chunk_duration '${params.global_job_kwargs_chunk_duration}' \\
+        --global_job_kwargs.progress_bar '${params.global_job_kwargs_progress_bar}' \\
+        --global_job_kwargs.mp_context '${params.global_job_kwargs_mp_context}' \\
         --use_motion_corrected '${params.postprocessing_use_motion_corrected}' \\
+        --preprocessing.motion_correction.apply '${params.preprocessing_motion_apply}' \\
         --sparsity.method '${params.postprocessing_sparsity_method}' \\
         --sparsity.radius_um '${params.postprocessing_sparsity_radius_um}' \\
         --duplicate_threshold '${params.postprocessing_duplicate_threshold}' \\

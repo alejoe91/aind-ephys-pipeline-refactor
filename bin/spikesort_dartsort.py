@@ -10,6 +10,7 @@ warnings.filterwarnings("ignore")
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 # GENERAL IMPORTS
+import os
 import sys
 import numpy as np
 from pathlib import Path
@@ -34,6 +35,43 @@ from aind_data_schema_models.process_names import ProcessName
 
 
 SORTER_NAME = "dartsort"
+
+
+# dartsort reads the binary in several full passes. With SpikeInterface's per-chunk mmap, a recording larger than
+# the container memory limit fills the page cache and the sort stalls on reclaim. Read each chunk with os.preadv
+# and drop it from the page cache instead, as `cache=False` does in SpikeInterface PR #4969.
+# shortcut: replaces get_traces wholesale, remove once SpikeInterface ships `cache=False` and use set_cache(False).
+def _patch_binary_reader_no_cache():
+    from spikeinterface.core.binaryrecordingextractor import BinaryRecordingSegment
+
+    def get_traces(self, start_frame=None, end_frame=None, channel_indices=None):
+        start_frame = 0 if start_frame is None else int(start_frame)
+        end_frame = self.num_samples if end_frame is None else int(end_frame)
+        num_frames = end_frame - start_frame
+        traces = np.empty(num_frames * self.num_channels, dtype=self.dtype)
+        buffer = memoryview(traces).cast("B")
+        start_byte = self.file_offset + start_frame * self.bytes_per_sample
+        fd = self.file.fileno()
+        num_read = 0
+        while num_read < buffer.nbytes:  # a single read can return fewer bytes than requested
+            n = os.preadv(fd, [buffer[num_read:]], start_byte + num_read)
+            if not n:
+                raise EOFError(f"Unexpected end of file {self.file_path} at byte {start_byte + num_read}")
+            num_read += n
+        os.posix_fadvise(fd, start_byte, buffer.nbytes, os.POSIX_FADV_DONTNEED)
+        traces.flags.writeable = False  # read-only, like the mmap path
+        if self.time_axis == 0:
+            traces = traces.reshape(num_frames, self.num_channels)
+        else:
+            traces = traces.reshape(self.num_channels, num_frames).T
+        if channel_indices is not None:
+            traces = traces[:, channel_indices]
+        return traces
+
+    BinaryRecordingSegment.get_traces = get_traces
+
+
+_patch_binary_reader_no_cache()
 
 MOTION_CORRECTION_SUPPORTED = True  # set to True if the sorter supports motion correction
 MOTION_CORRECTION_PARAM_NAME = "do_motion_estimation"  # set to the actual parameter name used by the sorter to enable/disable motion correction
@@ -67,8 +105,17 @@ cli.add_argument("--sorter.work_in_tmpdir", type=value, required=True)
 cli.add_argument("--sorter.copy_recording_to_tmpdir", type=value, required=True)
 cli.add_argument("--sorter.tmpdir_parent", type=value, required=True)
 cli.add_argument("--sorter.voltage_threshold", type=value, required=True)
+cli.add_argument("--skip_motion_correction", type=value, required=True)
+cli.add_argument("--min_drift_channels", type=value, required=True)
+cli.add_argument("--raise_if_fails", type=value, required=True)
+cli.add_argument("--use_preprocessing_motion", type=value, required=True)
+cli.add_argument("--preprocessing.motion_correction.apply", type=value, required=True)
+cli.add_argument("--global_job_kwargs.chunk_duration", type=value, required=True)
+cli.add_argument("--global_job_kwargs.progress_bar", type=value, required=True)
+cli.add_argument("--global_job_kwargs.mp_context", type=value, required=True)
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli.add_argument("--pipeline-url", dest="pipeline_url", required=True)   # recorded as the code URL in the processing metadata
+cli.add_argument("--pipeline-version", dest="pipeline_version", required=True)   # recorded as the code version
 cli_args = cli.parse_args()
 
 # Nextflow stages every input into the task directory; outputs are written there too
@@ -81,11 +128,13 @@ scratch_folder.mkdir(exist_ok=True)
 def run() -> None:
     """Entrypoint for the spike sorting step."""
     args = vars(cli_args)
+    global_job_kwargs = {k: args[f"global_job_kwargs.{k}"] for k in ("chunk_duration", "progress_bar", "mp_context")}
     spikesorting_params = {
-        "job_kwargs": {
-            "chunk_duration": "1s",
-            "progress_bar": False,
-        },
+        "job_kwargs": {},
+        "skip_motion_correction": args["skip_motion_correction"],
+        "min_drift_channels": args["min_drift_channels"],
+        "raise_if_fails": args["raise_if_fails"],
+        "use_preprocessing_motion": args["use_preprocessing_motion"],
         "sorter": {
             "preprocessing": args["sorter.preprocessing"],
             "work_in_tmpdir": args["sorter.work_in_tmpdir"],
@@ -94,14 +143,12 @@ def run() -> None:
             "voltage_threshold": args["sorter.voltage_threshold"],
         },
     }
-    
+    motion_correction_params = {"apply": args["preprocessing.motion_correction.apply"]}
+
     SKIP_MOTION_CORRECTION = spikesorting_params.pop("skip_motion_correction", False)
+    RAISE_IF_FAILS = spikesorting_params.pop("raise_if_fails", True)
     MIN_DRIFT_CHANNELS = int(spikesorting_params.pop("min_drift_channels", 64))
     USE_PREPROCESSING_MOTION = spikesorting_params.pop("use_preprocessing_motion", True)
-    MATCHING_THRESHOLD = float(spikesorting_params.pop("matching_threshold", 8.))
-    INITIAL_THRESHOLD = float(spikesorting_params.pop("initial_threshold", 9.))
-    SUBSAMPLING_PRESENCE = float(spikesorting_params.pop("subsampling_presence", 0.1))
-    POSTPROCESSING = spikesorting_params.pop("postprocessing", "agglomerate_and_clean")
 
     # parallel jobs: the task's CPUs
     N_JOBS = cli_args.n_jobs
@@ -113,7 +160,7 @@ def run() -> None:
 
     data_process_prefix = "data_process_spikesorting"
 
-    job_kwargs = spikesorting_params.pop("job_kwargs")
+    job_kwargs = {**global_job_kwargs, **spikesorting_params.pop("job_kwargs", {})}
     job_kwargs["n_jobs"] = N_JOBS
     si.set_global_job_kwargs(**job_kwargs)
 
@@ -121,16 +168,17 @@ def run() -> None:
 
     ####### SPIKESORTING ########
     logging.info(f"\n\nSPIKE SORTING WITH {SORTER_NAME.upper()}\n")
+    logging.info(f"\tRAISE_IF_FAILS: {RAISE_IF_FAILS}")
     logging.info(f"\tSKIP_MOTION_CORRECTION: {SKIP_MOTION_CORRECTION}")
     logging.info(f"\tMIN_DRIFT_CHANNELS: {MIN_DRIFT_CHANNELS}")
     logging.info(f"\tUSE_PREPROCESSING_MOTION: {USE_PREPROCESSING_MOTION}")
-    logging.info(f"\tMATCHING_THRESHOLD: {MATCHING_THRESHOLD}")
-    logging.info(f"\tINITIAL_THRESHOLD: {INITIAL_THRESHOLD}")
-    logging.info(f"\tSUBSAMPLING_PRESENCE: {SUBSAMPLING_PRESENCE}")
-    logging.info(f"\tPOSTPROCESSING: {POSTPROCESSING}")
     logging.info(f"\tN_JOBS: {N_JOBS}")
 
-    assert 0 < SUBSAMPLING_PRESENCE < 1, f"Subsampling presence must be between 0 and 1 (excluded): {SUBSAMPLING_PRESENCE} is invalid"
+    # only validate if set: dartsort's own default is valid
+    subsampling_presence = sorter_params.get("subsampling_presence")
+    assert subsampling_presence is None or 0 < subsampling_presence < 1, (
+        f"Subsampling presence must be between 0 and 1 (excluded): {subsampling_presence} is invalid"
+    )
 
     sorting_params = None
 
@@ -170,7 +218,7 @@ def run() -> None:
             # create an empty result file (needed for pipeline)
             sorting_output_folder.mkdir(parents=True, exist_ok=True)
             error_file = sorting_output_folder / "error.txt"
-            error_file.write_text("Spike sorting error")
+            error_file.write_text(f"Could not load preprocessed recording: {e}")
             continue
 
         # concatenate segments if needed (required by some sorters)
@@ -190,24 +238,38 @@ def run() -> None:
                 logging.info("Drift correction disabled")
                 sorter_params[MOTION_CORRECTION_PARAM_NAME] = False
 
-            if not SKIP_MOTION_CORRECTION and USE_PREPROCESSING_MOTION:
+            # dartsort uses si_motion even if do_motion_estimation is False, so only load it when drift correction is on
+            use_motion = recording.get_num_channels() >= MIN_DRIFT_CHANNELS and not SKIP_MOTION_CORRECTION
+            if use_motion and USE_PREPROCESSING_MOTION:
                 motion_folder = preprocessed_folder / f"motion_{recording_name}"
                 if motion_folder.is_dir():
                     motion_info = spre.load_motion_info(motion_folder)
                     si_motion = motion_info["motion"]
-                    logging.info(f"Using SI motion: {si_motion}")
+                    if si_motion is not None:
+                        logging.info(f"Using SI motion: {si_motion}")
 
-                    # If motion correction was applied, retrieve pre-interpolation recording.
-                    # This is done since DartSort makes use of motion without interpolating the traces
-                    if isinstance(recording, InterpolateMotionRecording):
-                        logging.info("Undoing motion interpolation!")
-                        recording = recording.get_parent()
+                        # If motion correction was applied, retrieve pre-interpolation recording.
+                        # This is done since DartSort makes use of motion without interpolating the traces
+                        if not split_segments:
+                            if isinstance(recording, InterpolateMotionRecording):
+                                logging.info("Undoing motion interpolation!")
+                                # We need two parents because the chain is astype(float) -> InterpolateMotionRecording
+                                # Interpolation could drop some channels, so we keep track of the original ones
+                                # and select the channels so the sorting only uses channels present in the preprocessed recording
+                                interpolated_channel_ids = recording.channel_ids
+                                recording = recording.get_parent().get_parent()
+                                recording = recording.select_channels(interpolated_channel_ids)
+                        elif motion_correction_params["apply"]:
+                            # For multi-segment, reverting motion interpolation is more complex: recordings get concatenated,
+                            # motion-corrected, split into segments again. Handling this properly would require undoing the concatenation.
+                            logging.warning(
+                                "Cannot automatically undo motion interpolation for multi-segment recordings."
+                            )
+                            si_motion = None
 
+        # set for every recording (also to None) so motion from a previous recording is never reused
+        sorter_params["si_motion"] = si_motion
         sorter_params["n_jobs_small"] = N_JOBS - 2
-        sorter_params["matching_threshold"] = MATCHING_THRESHOLD
-        sorter_params["initial_threshold"] = INITIAL_THRESHOLD
-        sorter_params["subsampling_presence"] = SUBSAMPLING_PRESENCE
-        sorter_params["postprocessing"] = POSTPROCESSING
 
         # run sorter
         try:
@@ -223,8 +285,10 @@ def run() -> None:
             logging.info(f"\tRaw sorting output: {sorting}")
             n_original_units = int(len(sorting.unit_ids))
             spikesorting_notes += f"\n- {SORTER_NAME} found {n_original_units} units, "
-            if sorting_params is None:
-                sorting_params = sorting.sorting_info["params"]
+            # per recording (motion params differ between recordings); keep a short summary of the motion
+            # instead of its full arrays in the processing metadata
+            sorting_params = sorting.sorting_info["params"]
+            sorting_params["sorter_params"]["si_motion"] = str(si_motion) if si_motion is not None else None
 
             # safe delete the output folder
             try:
@@ -261,7 +325,14 @@ def run() -> None:
                 spike_sorter_log = json.load(f)
             logging.info("\n\tSPIKE SORTING FAILED!\nError log:\n")
             pprint(spike_sorter_log)
-            raise   # a failed sorting fails the task; bin/exit_codes.py gives its exit code
+            if RAISE_IF_FAILS:
+                raise   # a failed sorting fails the task; bin/exit_codes.py gives its exit code
+            # save log to results; error.txt makes the module report the job as 'skipped'
+            sorting_output_folder.mkdir(parents=True, exist_ok=True)
+            shutil.copy(log_file, sorting_output_folder)
+            (sorting_output_folder / "error.txt").write_text(f"Spike sorting failed: {e}")
+            sorting_outputs = dict()
+            sorting_params = dict()
 
         t_sorting_end = time.perf_counter()
         elapsed_time_sorting = np.round(t_sorting_end - t_sorting_start, 2)
@@ -273,6 +344,7 @@ def run() -> None:
             experimenters=["AIND Pipeline"],
             code=Code(
                 url=cli_args.pipeline_url,
+                version=cli_args.pipeline_version,
                 parameters=sorting_params
             ),
             start_date_time=datetime_start_sorting,

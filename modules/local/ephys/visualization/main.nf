@@ -6,6 +6,7 @@ process EPHYS_VISUALIZATION {
     input:
     tuple val(meta), path(job), path(preprocessed), path(viz), path(motion), val(postprocessed), path(unit_labels), path(sorting_data_process)
     path session, stageAs: 'ecephys_session/*'   // the session's metadata files (data_description.json, ...)
+    path data, stageAs: 'ecephys_data/*'         // the raw session (staged; empty when its streams are read in place by URI)
 
     output:
     tuple val(meta), path('visualization_*.json', arity: '0..*'), emit: visualization
@@ -36,6 +37,10 @@ process EPHYS_VISUALIZATION {
         ${sorting_data_process_arg} \\
         --n-jobs ${task.cpus} \\
         --pipeline-url ${workflow.manifest.homePage} \\
+        --pipeline-version '${workflow.manifest.version}' \\
+        --global_job_kwargs.chunk_duration '${params.global_job_kwargs_chunk_duration}' \\
+        --global_job_kwargs.progress_bar '${params.global_job_kwargs_progress_bar}' \\
+        --global_job_kwargs.mp_context '${params.global_job_kwargs_mp_context}'
 
     echo "[${task.tag}] completed!"
     """

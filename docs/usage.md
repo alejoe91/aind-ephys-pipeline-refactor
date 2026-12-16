@@ -3,7 +3,7 @@
 ## Introduction
 
 aind-ephys-pipeline processes an extracellular electrophysiology session through a series of discrete steps:
-conversion (SpikeGLX, Open Ephys and NWB input), preprocessing, spike sorting, postprocessing, curation, visualization, results collection,
+job dispatch, preprocessing, spike sorting, postprocessing, curation, visualization, results collection,
 quality control and NWB export (see [output.md](output.md) for what each step produces).
 
 Each step is a Nextflow process that runs in its own container, and its code is the step's script in `bin/`
@@ -29,48 +29,57 @@ not threads within one task.
 
 ## Input
 
-The input is a **sample sheet** (CSV), given with `--input samplesheet.csv`: one row per stream (probe) to process,
-with its format, where it is, which stream, and the interval to work on.
+The input is a **sample sheet** (CSV), given with `--input samplesheet.csv`: one row per session, with its input
+type, where it is, the streams to leave out and the interval to work on.
 
 ```csv
-id,format,path,stream,start,end
-probeA,aind,s3://<bucket>/ecephys_<session>/ecephys/ecephys_compressed/experiment1_Record Node 101#Neuropix-PXI-100.ProbeA-AP.zarr,,0,600
-probeB,aind,s3://<bucket>/ecephys_<session>/ecephys/ecephys_compressed/experiment1_Record Node 101#Neuropix-PXI-100.ProbeB-AP.zarr,,,
+id,input,path,skip_streams,start,end
+ecephys_session,aind,s3://<bucket>/ecephys_<subject>_<date>_<time>,ProbeB;ProbeC,0,600
 ```
 
 | Column | Required | Description |
 | --- | --- | --- |
 | `id` | yes | A unique name for the row, without spaces. |
-| `format` | yes | `aind`, `spikeglx`, `openephys` or `nwb` (below). |
-| `path` | yes | Where the data is (below): `s3://`, an absolute path, or for NWB also `https://`. |
-| `stream` | per format | Which stream of the data (below). |
-| `start` | no | Start of the interval, in seconds from the start of each recording segment; empty: from the start. |
+| `input` | yes | `aind`, `spikeglx`, `openephys` or `nwb` (below). |
+| `path` | yes | The session (below): `s3://` or an absolute path, for NWB also `https://`. |
+| `skip_streams` | no | `;`-separated substrings: streams whose name contains one of them are not processed. Empty: every stream. |
+| `start` | no | Start of the interval, in seconds from the start of each recording segment, for every stream; empty: from the start. |
 | `end` | no | End of the interval, in seconds; empty: to the end. |
 
-| `format` | `path` | `stream` | How it is read |
+| `input` | `path` | Stream names (for `skip_streams`) | How it is read |
 | --- | --- | --- | --- |
-| `aind` | the stream's Zarr in the session's `ecephys_compressed/` folder (`s3://`) | empty (the URI names it) | in place on S3 |
-| `spikeglx` | the SpikeGLX run folder (e.g. `…/run_g0`) | the stream, e.g. `imec0.ap` (required) | converted once to Zarr |
-| `openephys` | the folder holding the `Record Node*` folders | `<experiment>_<stream>`, e.g. `experiment1_Record Node 101#Neuropix-PXI-100.ProbeA-AP` (required) | converted once to Zarr |
-| `nwb` | the `.nwb` file (HDF5) | the electrical series, e.g. `acquisition/ElectricalSeriesAP`; optional when the file has one acquisition series of at least 10 kHz | converted once to Zarr |
+| `aind` | the session folder (the folder holding `ecephys/` or, older layout, `ecephys_compressed/`; a local folder also needs `ecephys_clipped/`) | the Zarr names in `ecephys_compressed/`, e.g. `experiment1_Record Node 101#Neuropix-PXI-100.ProbeA-AP` | `s3://`: in place on S3; a local folder: staged |
+| `spikeglx` | the SpikeGLX run folder (e.g. `…/run_g0`) | e.g. `imec0.ap` | staged |
+| `openephys` | the folder holding the `Record Node*` folders (or a folder above it) | `<experiment>_<stream>`, e.g. `experiment1_Record Node 101#Neuropix-PXI-100.ProbeA-AP` | staged |
+| `nwb` | the `.nwb` file (HDF5) | the electrical series path with `/` replaced by `-`, e.g. `acquisition-ElectricalSeriesAP` | staged |
 
-- **AIND streams are read in place.** Each step reads only the chunks of its stream and interval that it needs,
-  straight from S3. The session follows the AIND layout ([aind-file-standards](https://github.com/AllenNeuralDynamics/aind-file-standards/blob/ce0aa517a40064d1ac9764d42c9efe4ae5c61f7b/file_formats/ecephys.md));
+- **Job dispatch finds the streams.** `EPHYS_JOB_DISPATCH` (a port of
+  [aind-ephys-job-dispatch](https://github.com/AllenNeuralDynamics/aind-ephys-job-dispatch)) lists the session's
+  streams and keeps the AP streams that have probe information. It leaves out NI-DAQ, LFP and sync streams (AIND:
+  `NI-DAQ`, `LFP`, `Rhythm`; SpikeGLX: `nidq`, `lf`, `SYNC`, `obx`; Open Ephys: `NI-DAQ`, `LFP`, `SYNC`, `ADC`; NWB:
+  series outside `acquisition/` or below 10 kHz) and the streams matching `skip_streams`.
+- **An AIND session on S3 is read in place.** Its Zarr streams (`ecephys/ecephys_compressed/*.zarr`) are listed and
+  read by `s3://` URI, and each step reads only the chunks of its stream and interval that it needs. Only the
+  session's metadata files are staged. The session follows the AIND layout
+  ([aind-file-standards](https://github.com/AllenNeuralDynamics/aind-file-standards/blob/ce0aa517a40064d1ac9764d42c9efe4ae5c61f7b/file_formats/ecephys.md));
   the older layout without `ecephys/` is accepted too.
-- **SpikeGLX, Open Ephys and NWB are converted once.** Their readers need local files, so `EPHYS_CONVERT` stages the
-  row's folder or file once, reads the stream, slices it to the interval and writes it as a compressed Zarr (and its
-  LFP stream: SpikeGLX `imec<N>.lf`, Open Ephys `…-LFP`) to the work directory. Every following step reads that Zarr
-  in place, exactly like an AIND stream. The conversion task needs disk space for the staged folder or file.
-- **The matching LFP stream** is used automatically when it exists (AIND: the sibling `…-LFP.zarr`).
-- **One format and one session per run.** The session is the folder above `ecephys_compressed/` (AIND), or the
-  data folder or NWB file (other formats); all rows must share it. List all the probes of the session, or only some;
-  a stream cannot appear twice.
+- **Every other session is staged** (a local AIND folder, SpikeGLX, Open Ephys, NWB): the folder or file is staged as
+  `ecephys_data/<name>` into every task that reads raw data (job dispatch, preprocessing, postprocessing,
+  visualization, quality control and the NWB steps), and the jobs refer to the data by that path. Locally it is a
+  symlink (an `s3://` or `https://` session is first downloaded once to the work directory); on AWS Batch each of
+  these tasks copies the whole session (see [Data movement on AWS Batch](#data-movement-on-aws-batch)).
+- **The matching LFP stream** is used automatically when it exists (AIND: the sibling `…-LFP.zarr`; SpikeGLX
+  `imec<N>.lf`; Open Ephys `…-LFP`).
+- **One session per run.** The sample sheet must have exactly one row; with more, the pipeline stops before
+  running anything. Running several sessions in one run is planned.
 - **Metadata.** The session's top-level `*.json` files (`data_description.json`, `subject.json`, ...) are staged
-  into the steps that need them: required for AIND, optional for the other formats (any `*.json` next to the data).
-  The session name comes from `data_description.json`, else from the folder or NWB file name.
-- The sheet is checked when the pipeline starts (a missing or duplicated `id`, a `path` or `stream` that does not
-  fit the format, mixed formats or sessions, `start` not before `end`): the pipeline stops before running anything.
-- A row with an interval is processed even if the interval is shorter than
+  into the steps that need them: required for AIND, optional for the other input types (any `*.json` next to the
+  data). For AIND the session name comes from `data_description.json`, else from the folder name; for the other input
+  types from the folder or NWB file name.
+- The sheet is checked when the pipeline starts (a missing or duplicated `id`, an unknown `input`, a `path` that is
+  not `s3://` or absolute, `start` not before `end`): the pipeline stops before running anything. Job dispatch fails
+  with a bad-input error (exit code 65) when it finds no stream to process.
+- A session with an interval is processed even if the interval is shorter than
   `preprocessing_min_preprocessing_duration`.
 
 An example is in [`assets/samplesheet.csv`](../assets/samplesheet.csv). Reading from S3 uses the credentials of
@@ -78,14 +87,16 @@ the environment the tasks run in (on AWS Batch, the job's IAM role); a public bu
 
 ### Splitting into jobs
 
-Preprocessing opens each row's stream and splits it into one job per recording segment and shank (channel group,
-e.g. the four shanks of an NP2.0 probe). Every step after preprocessing runs once per job, in parallel.
+Job dispatch splits each stream into one job per recording segment and shank (channel group, e.g. the four shanks
+of an NP2.0 probe), writing a `job_<recording>.json` for each. Every step after job dispatch runs once per job, in
+parallel.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `preprocessing_split_segments` | `true` | Process each recording segment independently; `false` concatenates the segments. |
-| `preprocessing_split_groups` | `true` | Process electrode groups (e.g. shanks) as separate jobs; `false` combines them. |
-| `preprocessing_skip_timestamps_check` | `false` | Skip the validation of sample timestamps. |
+| `job_dispatch_split_segments` | `true` | Process each recording segment independently; `false` concatenates the segments. |
+| `job_dispatch_split_groups` | `true` | Process electrode groups (e.g. shanks) as separate jobs; `false` combines them. |
+| `job_dispatch_timestamps_strategy` | `reset` | Faulty sample timestamps: `skip` the check, `reset` the timestamps of every stream of the session when one stream has faulty timestamps, or `drop` the recording segments with faulty timestamps. |
+| `job_dispatch_min_recording_duration` | `-1` | Streams shorter than this (seconds, before the interval is applied) are not processed; `-1` keeps every stream. |
 
 ## Running the pipeline
 
@@ -145,6 +156,7 @@ Select the container runtime with `-profile`. It is not detected automatically: 
 | `docker` | Run every task with Docker on the local machine. Public S3 data is read anonymously. |
 | `apptainer` | Run every task with Apptainer. Sets `PYTHONNOUSERSITE=1` so user site-packages are not used. |
 | `singularity` | Same as `apptainer`, with Singularity. |
+| `codeocean` | Code Ocean (AWS Batch), where there is no `envWhitelist`: sets the [Figpack](#figpack) variables in the task environment (`FIGPACK_API_KEY` from the launch environment, `FIGPACK_BUCKET=aind-figpack-client`, `FIGPACK_UPLOAD=1`), as the 1.5 pipeline did. It sets nothing else. |
 
 ### Running locally
 
@@ -165,10 +177,10 @@ described in [`nextflow_schema.json`](../nextflow_schema.json). At start-up ever
 schema (types, allowed values); an unknown parameter, e.g. a typo, stops the pipeline.
 
 - **pipeline options**: `--input` and `--sorter`;
-- **step parameters**: flat parameters named after their step or sorter: `preprocessing_*`, `kilosort4_*`,
-  `kilosort25_*`, `spykingcircus2_*`, `lupin_*`, `dartsort_*`, `postprocessing_*`, `curation_*`, `nwb_ecephys_*` and
-  `nwb_units_*`. Only the chosen sorter's parameters are used; the other sorters' keep their defaults and are
-  ignored. Each module passes its parameters to its script as flags:
+- **step parameters**: flat parameters named after their step or sorter: `global_job_kwargs_*` (every step that
+  runs parallel jobs), `job_dispatch_*`, `preprocessing_*`, `kilosort4_*`, `kilosort25_*`, `spykingcircus2_*`,
+  `lupin_*`, `dartsort_*`, `postprocessing_*`, `curation_*`, `quality_control_*`, `nwb_ecephys_*` and `nwb_units_*`.
+  Only the chosen sorter's parameters are used; the other sorters' keep their defaults and are ignored. Each module passes its parameters to its script as flags:
   `params.preprocessing_filter_type` becomes `preprocessing.py --filter_type highpass`,
   `params.kilosort4_batch_size` becomes `spikesort_kilosort4.py --sorter.batch_size 60000`.
   The task's `.command.sh` shows every value a step received.
@@ -178,7 +190,7 @@ sorter titled e.g. "Kilosort4 (used when sorter = kilosort4)".
 
 A value is a parameter only when the pipeline sets it to something other than the library default, when it is
 commonly tuned (e.g. `kilosort4_batch_size`, the detection thresholds), or when the pipeline needs it (e.g.
-`preprocessing_split_groups`). Every other setting uses the default of the library the step calls (SpikeInterface,
+`job_dispatch_split_groups`). Every other setting uses the default of the library the step calls (SpikeInterface,
 Kilosort, DARTsort, ...), for the versions pinned in the images. Two fixed sets live in their scripts as constants:
 the Bombcell curation thresholds (`bin/curation.py`) and the plot settings (`bin/visualization.py`). To change a value
 that is not a parameter, add it as one (see [Updating or customizing a step](#updating-or-customizing-a-step)).
@@ -200,7 +212,7 @@ Set them like any Nextflow parameter; later ones win:
 
    ```json
    {
-       "preprocessing_split_groups": false,
+       "job_dispatch_split_groups": false,
        "preprocessing_filter_type": "bandpass"
    }
    ```
@@ -278,7 +290,10 @@ python tests/export_default_params.py -o defaults.json
 | `preprocessing_min_preprocessing_duration` | `120` | Recordings shorter than this (seconds) are skipped. |
 | `preprocessing_motion_compute` / `preprocessing_motion_apply` | `true` / `false` | Estimate motion (always saved) / interpolate the traces with it. |
 | `preprocessing_motion_preset` | `dredge_fast` | Motion preset: `dredge`, `dredge_fast`, `nonrigid_accurate`, `nonrigid_fast_and_accurate`, `rigid_fast`, `kilosort_like`. |
-| `kilosort4_skip_motion_correction` / `kilosort25_skip_motion_correction` | `false` | Turn off the sorter's own motion correction. |
+| `<sorter>_skip_motion_correction` | `false` | Turn off the sorter's own motion correction. |
+| `<sorter>_min_drift_channels` | `64` | Minimum number of channels for the sorter's drift correction. |
+| `<sorter>_raise_if_fails` | `true` | A failed sort fails its task; `false` skips the job instead (the task's sorted folder holds the sorter log and `error.txt`; not published). |
+| `dartsort_use_preprocessing_motion` | `true` | Pass the motion estimated in preprocessing to DARTsort (`si_motion`). |
 | `<sorter>_*` | see `nextflow.config` | The sorter's settings that differ from its defaults or are commonly tuned (e.g. `kilosort4_batch_size`, `kilosort25_detect_threshold`, `dartsort_voltage_threshold`). |
 | `postprocessing_use_motion_corrected` | `false` | Apply the estimated motion before computing the extensions. |
 | `postprocessing_duplicate_threshold` | `0.9` | Template similarity above which units are duplicates (the unit with fewer spikes is removed). |
@@ -298,7 +313,7 @@ nextflow run main.nf -profile docker \
     --input samplesheet.csv \
     -output-dir results \
     --sorter kilosort4 \
-    --preprocessing_split_groups false \
+    --job_dispatch_split_groups false \
     --preprocessing_motion_preset nonrigid_fast_and_accurate \
     --nwb_ecephys_write_lfp false
 ```
@@ -310,9 +325,9 @@ its compute. Memory and time grow with the attempt number:
 
 | Label | CPUs | Memory (x attempt) | Time (x attempt) | GPU | Processes |
 | --- | --- | --- | --- | --- | --- |
-| `process_single` | 1 | 8 GB | 12 h | no | `EPHYS_PROVENANCE`, `EPHYS_PLAN`, `EPHYS_METADATA`, `EPHYS_CURATION`, `EPHYS_VISUALIZATION`, `EPHYS_QUALITYCONTROL`, `EPHYS_QCCOLLECTOR` |
+| `process_single` | 1 | 8 GB | 12 h | no | `EPHYS_PROVENANCE`, `EPHYS_JOB_DISPATCH`, `EPHYS_METADATA`, `EPHYS_CURATION`, `EPHYS_VISUALIZATION`, `EPHYS_QUALITYCONTROL`, `EPHYS_QCCOLLECTOR` |
 | `process_low` | 4 | 32 GB | 12 h | no | `NWB_UNITS`, `NWB_ECEPHYS` |
-| `process_medium` | 8 | 64 GB | 12 h | no | `EPHYS_CONVERT` (SpikeGLX, Open Ephys, NWB) |
+| `process_medium` | 8 | 64 GB | 12 h | no | none |
 | `process_high` | 16 | 64 GB | 12 h | no | `EPHYS_PREPROCESSING`, `SPYKINGCIRCUS2_SPIKESORT`, `LUPIN_SPIKESORT`, `EPHYS_POSTPROCESSING`, `NWB_LFP` (one per row) |
 | `process_gpu` | 8 | 30 GB | 24 h | 1 | `KILOSORT25_SPIKESORT`, `KILOSORT4_SPIKESORT`, `DARTSORT_SPIKESORT` |
 
@@ -344,23 +359,25 @@ task may use idle cores of its instance) while memory is a hard limit, so memory
   | 125, or AWS Batch "CannotPullContainerError" | the container image cannot be pulled | the pipeline stops at once |
 
   A failure that is not retried lets the running tasks finish, then stops the pipeline. The task's `.command.err`
-  ends with a one-line summary, e.g. `ERROR (out of memory, exit code 137): MemoryError: ...`. A sorting failure always
-  fails its task. Steps that carry on when one recording fails still do so for genuine failures, but out-of-memory and
-  S3 errors always fail the task, so a retry can fix them instead of leaving partial results.
+  ends with a one-line summary, e.g. `ERROR (out of memory, exit code 137): MemoryError: ...`. A sorting failure fails its
+  task, unless `<sorter>_raise_if_fails` is `false`. Steps that carry on when one recording fails still do so for
+  genuine failures, but out-of-memory and S3 errors always fail the task, so a retry can fix them instead of leaving partial results.
 
-Each step that runs parallel jobs gets its task's CPUs as `--n-jobs ${task.cpus}` and runs that many.
+Each step that runs parallel jobs gets its task's CPUs as `--n-jobs ${task.cpus}` and runs that many, with the
+`global_job_kwargs_*` settings (chunk duration `1s`, no progress bar, `forkserver` start method).
 
 ### Data movement on AWS Batch
 
 On AWS Batch every task is a separate job and Nextflow copies its staged inputs from the S3 work directory into it.
 The pipeline keeps that copying to what each task needs:
 
-- **Zarr data is read in place, never staged.** The raw AIND streams, the converted streams, each job's analyzer and
+- **Zarr data is read in place, never staged.** The raw streams of an AIND session on S3, each job's analyzer and
   the LFP are passed to the steps by their location (an `s3://` URI on AWS Batch), and SpikeInterface reads only the
   chunks a step touches. Curation, visualization, QC and NWB units no longer copy whole analyzers.
-- **SpikeGLX, Open Ephys and NWB data is copied once**, into the conversion task, and written as Zarr directly to
-  `<outputDir>/raw` (`storeDir`), where every step and every published analyzer refer to it. A re-run finds it there
-  and skips the conversion.
+- **Any other session is copied into every task that reads raw data** (a local AIND folder, SpikeGLX, Open Ephys,
+  NWB): job dispatch, preprocessing, postprocessing, visualization, quality control, `NWB_LFP`, `NWB_ECEPHYS` and
+  `NWB_UNITS` each get the whole session as `ecephys_data/<name>`, so these tasks need disk space for it. To avoid the
+  copies, upload an AIND session to S3, where it is read in place.
 - **Small files are staged** (job descriptions, preprocessed recording descriptions, unit labels, data-process
   records), joined per job by `meta`. Only spike sorting and postprocessing receive the preprocessed traces, which
   they read in full.
@@ -417,13 +434,13 @@ The five images are published as `ghcr.io/allenneuraldynamics/<image>:<tag>` and
 | `aind-ephys-spikesort-kilosort25` | `modules/local/kilosort25` | `KILOSORT25_SPIKESORT` |
 | `aind-ephys-spikesort-kilosort4` | `modules/local/kilosort4` | `KILOSORT4_SPIKESORT` |
 | `aind-ephys-spikesort-dartsort` | `modules/local/dartsort` | `DARTSORT_SPIKESORT` |
-| `aind-ephys-pipeline-nwb` | `modules/local/nwb` | `NWB_ECEPHYS`, `NWB_UNITS` |
+| `aind-ephys-pipeline-nwb` | `modules/local/nwb` | `NWB_LFP`, `NWB_ECEPHYS`, `NWB_UNITS` |
 
 ## Updating or customizing a step
 
 Each step runs its script from `bin/`, called by name in its module. The module declares every input,
-Nextflow stages it into the task directory under its own name (the session as `ecephys_session`), and the module
-passes it to the script as an argument, e.g.
+Nextflow stages it into the task directory under its own name (the session's metadata files in `ecephys_session`, a
+staged raw session in `ecephys_data`), and the module passes it to the script as an argument, e.g.
 
 ```bash
 postprocessing.py \
@@ -435,31 +452,38 @@ postprocessing.py \
     --spikesorted spikesorted_<recording> \
     --n-jobs 16 \
     --pipeline-url https://github.com/AllenNeuralDynamics/aind-ephys-pipeline-refactor \
+    --pipeline-version '1.5.3' \
+    --global_job_kwargs.chunk_duration '1s' \
+    --global_job_kwargs.progress_bar 'false' \
+    --global_job_kwargs.mp_context 'forkserver' \
     --use_motion_corrected 'false' \
     --sparsity.method 'radius' \
     --sparsity.radius_um '100' \
     ...
 ```
 
-`--n-jobs` is the task's CPUs (`task.cpus`); `--pipeline-url` (`manifest.homePage`) is recorded as the code of the
-step's processing metadata. The other flags are the step's parameters, one per `postprocessing_*` parameter:
+`--n-jobs` is the task's CPUs (`task.cpus`); `--pipeline-url` and `--pipeline-version` (`manifest.homePage`,
+`manifest.version`) are recorded as the code URL and version of the step's processing metadata. The other flags are
+the step's parameters, one per `global_job_kwargs_*` and `postprocessing_*` parameter:
 the script parses each value (`null`, `true`/`false`, a number, otherwise text) and rebuilds the parameter
 dictionary it uses. To add a parameter to a step, add it to `nextflow.config` and `nextflow_schema.json`, pass it
 in the module (`--<key> '${params.<step>_<key>}'`) and read it in the script (`cli.add_argument("--<key>", ...)`).
 
 The script writes its outputs into the task directory under their usual names (`postprocessed_<recording>.zarr`,
 `data_process_postprocessing_<recording>.json`, ...), which the module declares as named outputs: one item per job with everything the
-following steps read. Per-job steps carry a `meta` map (`id`: the recording, which names every published output;
-`row`: the sample sheet row; `segment` and `shank`, null when not split; `row_jobs`: the row's number of jobs;
+following steps read. Per-job steps carry a `meta` map, built from the job files that job dispatch writes (`id`: the
+recording, which names every published output; `row`: the sample sheet row; `segment` and `shank`, null when not
+split; `row_jobs`: the row's number of jobs;
 `status`: `ok`, or `skipped` when preprocessing or sorting skipped the job). The workflow decides by `meta.status`
 (e.g. only successful sorts are published); a skipped job still goes through every step, whose scripts write
 placeholder outputs for it.
 The workflow keeps one lane per job, extended by each step's item (joined by `meta`), so each task receives only its
 own recording's files.
 
-To support another input format, add its reader to `bin/convert_to_zarr.py` and the format to
-`assets/schema_input.json`, and add the packages the reader needs
-to the images' `environment.yml` (base and NWB images, which read the raw data).
+To support another input format, add a branch for it to `bin/job_dispatch.py` that finds its AP streams (and LFP
+streams) and reads them with SpikeInterface, add the format to `assets/schema_input.json` and to the `--input` choices
+of `bin/job_dispatch.py`, and add the packages the reader needs to the images' `environment.yml` (base and NWB
+images, which read the raw data).
 
 ### Adding a spike sorter
 

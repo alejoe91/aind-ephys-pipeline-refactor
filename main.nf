@@ -18,7 +18,7 @@ workflow {
     main:
     // every parameter against nextflow_schema.json (types, allowed values, unknown parameters)
     validateParameters()
-    // the sample sheet: one row per Zarr stream, [ meta [id], zarr, start, end ]
+    // the sample sheet: one row per session, [ meta [id], input, path, skip_streams, start, end ]
     AIND_EPHYS ( samplesheetToList(params.input, "${projectDir}/assets/schema_input.json") )
 
     publish:
@@ -33,7 +33,7 @@ workflow {
 }
 
 // Published outputs, relative to outputDir: each job's files as soon as its task finishes, renamed from the task's file
-// names (<prefix><recording>) to the results layout; converted streams are written to raw/ by EPHYS_CONVERT (storeDir)
+// names (<prefix><recording>) to the results layout
 output {
     preprocessed {          // preprocessed/<recording>.json: the preprocessed recording (lazy, refers to the raw data)
         path { meta, file -> file >> "preprocessed/${meta.id}.${file.extension}" }
@@ -47,7 +47,7 @@ output {
     spikesorted_motion {    // spikesorted/motion/<recording> (sorters with their own motion correction)
         path { meta, folder -> folder >> "spikesorted/motion/${meta.id}" }
     }
-    postprocessed {         // postprocessed/<recording>.zarr: the sorting analyzer
+    postprocessed {         // postprocessed/<recording>.zarr: the sorting analyzer, with the unit labels (sorted jobs only)
         path { meta, analyzer -> analyzer >> "postprocessed/${meta.id}.zarr" }
     }
     curated {               // curated/<recording>: the curated sorting (unit labels as properties) and curation.json

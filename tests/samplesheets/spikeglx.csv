@@ -1,2 +1,2 @@
-id,format,path,stream,start,end
-imec0,spikeglx,s3://<bucket>/<imposed motion run folder>,imec0.ap,0,300
+id,input,path,skip_streams,start,end
+imposed_motion,spikeglx,s3://<bucket>/<imposed motion run folder>,,0,300

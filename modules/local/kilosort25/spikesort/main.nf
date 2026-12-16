@@ -26,8 +26,13 @@ process KILOSORT25_SPIKESORT {
         ${binary_arg} \\
         --n-jobs ${task.cpus} \\
         --pipeline-url ${workflow.manifest.homePage} \\
+        --pipeline-version '${workflow.manifest.version}' \\
+        --global_job_kwargs.chunk_duration '${params.global_job_kwargs_chunk_duration}' \\
+        --global_job_kwargs.progress_bar '${params.global_job_kwargs_progress_bar}' \\
+        --global_job_kwargs.mp_context '${params.global_job_kwargs_mp_context}' \\
         --skip_motion_correction '${params.kilosort25_skip_motion_correction}' \\
         --min_drift_channels '${params.kilosort25_min_drift_channels}' \\
+        --raise_if_fails '${params.kilosort25_raise_if_fails}' \\
         --sorter.detect_threshold '${params.kilosort25_detect_threshold}' \\
         --sorter.projection_threshold ${params.kilosort25_projection_threshold?.tokenize(', ')?.join(' ') ?: 'null'} \\
         --sorter.minFR '${params.kilosort25_minFR}' \\

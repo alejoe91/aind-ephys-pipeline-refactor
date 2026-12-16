@@ -22,9 +22,10 @@ import spikeinterface as si
 import spikeinterface.preprocessing as spre
 
 # filter and resample LFP (as in nwb_ecephys.py before this step existed)
-lfp_filter_kwargs = dict(freq_min=0.5, freq_max=500, ignore_low_freq_error=True)
+lfp_margin_ms = 500
+lfp_filter_kwargs = dict(freq_min=0.5, freq_max=500, margin_ms=lfp_margin_ms, ignore_low_freq_error=True)
 lfp_sampling_rate = 2500
-lfp_save_chunk_duration = "10s"
+lfp_save_chunk_duration = "30s"
 lfp_gap_tolerance_ms = 1
 
 
@@ -51,6 +52,9 @@ cli.add_argument("--lfp_temporal_factor", type=value, required=True)
 cli.add_argument("--lfp_spatial_factor", type=value, required=True)
 cli.add_argument("--lfp_highpass_freq_min", type=value, required=True)
 cli.add_argument("--surface_channel_agar_probes_indices", type=value, required=True)
+cli.add_argument("--global_job_kwargs.chunk_duration", type=value, required=True)
+cli.add_argument("--global_job_kwargs.progress_bar", type=value, required=True)
+cli.add_argument("--global_job_kwargs.mp_context", type=value, required=True)
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli_args = cli.parse_args()
 
@@ -136,7 +140,12 @@ def compute_lfp(recording, recording_lfp, probe_name, temporal_factor, spatial_f
     # high pass filter from allensdk
     if highpass_freq_min > 0:
         logging.info(f"\t\tHighpass filter frequency: {highpass_freq_min}")
-        recording_lfp = spre.highpass_filter(recording_lfp, freq_min=highpass_freq_min, ignore_low_freq_error=True)
+        recording_lfp = spre.highpass_filter(
+            recording_lfp,
+            freq_min=highpass_freq_min,
+            margin_ms=lfp_margin_ms,
+            ignore_low_freq_error=True
+        )
 
     # restore the original groups (channel selection resets them); NWB_ECEPHYS names them after the probe device
     recording_lfp.set_channel_groups([lfp_group_names[channel_id] for channel_id in recording_lfp.get_channel_ids()])
@@ -145,7 +154,9 @@ def compute_lfp(recording, recording_lfp, probe_name, temporal_factor, spatial_f
 
 def run() -> None:
     logging.basicConfig(level="INFO", stream=sys.stdout, format="%(message)s")
-    si.set_global_job_kwargs(n_jobs=cli_args.n_jobs, progress_bar=False, mp_context="spawn")
+    args = vars(cli_args)
+    global_job_kwargs = {key: args[f"global_job_kwargs.{key}"] for key in ("chunk_duration", "progress_bar", "mp_context")}
+    si.set_global_job_kwargs(**{**global_job_kwargs, "n_jobs": cli_args.n_jobs})
     stub, stub_seconds = cli_args.stub, float(cli_args.stub_seconds)
     temporal_factor = int(cli_args.lfp_temporal_factor)
     spatial_factor = int(cli_args.lfp_spatial_factor)
@@ -165,7 +176,7 @@ def run() -> None:
         logging.info(f"LFP of {name} ({len(stream_job_dicts)} job(s))")
         recordings, recordings_lfp = [], []
         for job_dict in stream_job_dicts:
-            recording = exit_codes.retry_transient(si.load, job_dict["recording_dict"])
+            recording = exit_codes.retry_transient(si.load, job_dict["recording_dict"], base_folder=Path("."))
             skip_times = job_dict.get("skip_times", False)
             if skip_times:
                 recording.reset_times()
@@ -173,7 +184,7 @@ def run() -> None:
                 recording = spre.unsigned_to_signed(recording)
             recordings.append(recording)
             if "recording_lfp_dict" in job_dict:
-                recording_lfp = exit_codes.retry_transient(si.load, job_dict["recording_lfp_dict"])
+                recording_lfp = exit_codes.retry_transient(si.load, job_dict["recording_lfp_dict"], base_folder=Path("."))
                 if skip_times:
                     recording_lfp.reset_times()
                 if recording_lfp.get_dtype().kind == "u":

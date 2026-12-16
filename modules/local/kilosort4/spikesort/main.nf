@@ -26,8 +26,13 @@ process KILOSORT4_SPIKESORT {
         ${binary_arg} \\
         --n-jobs ${task.cpus} \\
         --pipeline-url ${workflow.manifest.homePage} \\
+        --pipeline-version '${workflow.manifest.version}' \\
+        --global_job_kwargs.chunk_duration '${params.global_job_kwargs_chunk_duration}' \\
+        --global_job_kwargs.progress_bar '${params.global_job_kwargs_progress_bar}' \\
+        --global_job_kwargs.mp_context '${params.global_job_kwargs_mp_context}' \\
         --skip_motion_correction '${params.kilosort4_skip_motion_correction}' \\
         --min_drift_channels '${params.kilosort4_min_drift_channels}' \\
+        --raise_if_fails '${params.kilosort4_raise_if_fails}' \\
         --sorter.batch_size '${params.kilosort4_batch_size}' \\
         --sorter.nblocks '${params.kilosort4_nblocks}' \\
         --sorter.Th_universal '${params.kilosort4_Th_universal}' \\

@@ -26,6 +26,13 @@ process SPYKINGCIRCUS2_SPIKESORT {
         ${binary_arg} \\
         --n-jobs ${task.cpus} \\
         --pipeline-url ${workflow.manifest.homePage} \\
+        --pipeline-version '${workflow.manifest.version}' \\
+        --global_job_kwargs.chunk_duration '${params.global_job_kwargs_chunk_duration}' \\
+        --global_job_kwargs.progress_bar '${params.global_job_kwargs_progress_bar}' \\
+        --global_job_kwargs.mp_context '${params.global_job_kwargs_mp_context}' \\
+        --skip_motion_correction '${params.spykingcircus2_skip_motion_correction}' \\
+        --min_drift_channels '${params.spykingcircus2_min_drift_channels}' \\
+        --raise_if_fails '${params.spykingcircus2_raise_if_fails}' \\
         --sorter.general.radius_um '${params.spykingcircus2_general_radius_um}' \\
         --sorter.detection.method_kwargs.detect_threshold '${params.spykingcircus2_detection_method_kwargs_detect_threshold}' \\
         --sorter.apply_preprocessing '${params.spykingcircus2_apply_preprocessing}' \\

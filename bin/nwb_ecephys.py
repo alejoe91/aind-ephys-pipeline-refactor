@@ -78,11 +78,18 @@ cli.add_argument("--stub", type=value, required=True)
 cli.add_argument("--stub_seconds", type=value, required=True)
 cli.add_argument("--write_lfp", type=value, required=True)
 cli.add_argument("--write_raw", type=value, required=True)
+cli.add_argument("--global_job_kwargs.chunk_duration", type=value, required=True)
+cli.add_argument("--global_job_kwargs.progress_bar", type=value, required=True)
+cli.add_argument("--global_job_kwargs.mp_context", type=value, required=True)
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli_args = cli.parse_args()
 
 # Nextflow stages every input into the task directory; outputs are written there too
 data_folder = Path(".")
+
+INTER_SAMPLE_SHIFT_DESCRIPTION = (
+    "Sampling time offset of the channel within a sample period (ADC multiplexing), as a fraction of a sample."
+)
 results_folder = Path(".")
 
 
@@ -108,7 +115,8 @@ def run() -> None:
 
     # parallel jobs: the task's CPUs
     N_JOBS = cli_args.n_jobs
-    job_kwargs = dict(n_jobs=N_JOBS, progress_bar=False, mp_context="spawn")
+    global_job_kwargs = {key: args[f"global_job_kwargs.{key}"] for key in ("chunk_duration", "progress_bar", "mp_context")}
+    job_kwargs = {**global_job_kwargs, "n_jobs": N_JOBS}
     si.set_global_job_kwargs(**job_kwargs)
 
     # setup logging before any other logging call
@@ -245,6 +253,16 @@ def run() -> None:
                         session_id=session_id,
                     )
 
+                # a new file (the refactor never appends to an input NWB file)
+                if nwbfile.experiment_description is None:
+                    nwbfile.experiment_description = (
+                        "Extracellular electrophysiology recording processed with the AIND ephys pipeline."
+                    )
+                if nwbfile.keywords is None:
+                    nwbfile.keywords = ["extracellular electrophysiology", "spike sorting"]
+                if nwbfile.subject is not None and nwbfile.subject.description is None:
+                    nwbfile.subject.description = f"Experimental subject {nwbfile.subject.subject_id}"
+
                 # add suffix for stub test
                 if STUB_TEST:
                     nwb_file_name = f"{nwb_file_name}_stub"
@@ -267,11 +285,9 @@ def run() -> None:
                     # load JSON and recordings
                     # we need lists because multiple groups are saved to different JSON files
                     recording_job_dicts = []
-                    group_names = []
                     for job_dict in job_dicts_session:
                         if recording_name in job_dict["recording_name"]:
                             logging.info(f"Found {recording_name} in job dict: {job_dict['recording_name']}")
-                            group_names.append(recording_names)
                             recording_job_dicts.append(job_dict)
 
                     recordings = []
@@ -406,6 +422,7 @@ def run() -> None:
                     electrode_metadata = dict(
                         Ecephys=dict(
                             Device=[dict(name=probe_device_name)],
+                            Electrodes=[dict(name="inter_sample_shift", description=INTER_SAMPLE_SHIFT_DESCRIPTION)],
                         )
                     )
                     # Add channel properties (group_name property to associate electrodes with group)

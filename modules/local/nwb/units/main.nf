@@ -5,6 +5,7 @@ process NWB_UNITS {
 
     input:
     path session, stageAs: 'ecephys_session/*'   // the session's metadata files (data_description.json, ...)
+    path data, stageAs: 'ecephys_data/*'         // the raw session (staged; empty when its streams are read in place by URI)
     path jobs
     val postprocessed                             // every job's analyzer location (read in place, not staged)
     path unit_labels                              // every job's unit_labels_<recording>.csv

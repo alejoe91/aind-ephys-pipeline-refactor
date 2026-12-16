@@ -18,7 +18,7 @@
                     "schema": "assets/schema_input.json",
                     "mimetype": "text/csv",
                     "pattern": "^\\S+\\.csv$",
-                    "description": "Sample sheet (CSV) with one row per stream to process: id,format,path,stream,start,end. format: aind (path = the stream's s3:// Zarr in ecephys_compressed/, read in place), spikeglx / openephys (path = the data folder, stream required), nwb (path = the .nwb file, stream = the electrical series, optional). start/end: seconds to work on (empty: whole recording). All rows have one format and come from one session."
+                    "description": "Sample sheet (CSV) with one row per session: id,input,path,skip_streams,start,end. input: aind (path = the session folder: s3:// is read in place, a local folder is staged), spikeglx / openephys (path = the session folder), nwb (path = the .nwb file). skip_streams: ';'-separated substrings of stream names not to process. start/end: seconds of every stream to work on (empty: whole recording). One row (session) per run for now."
                 }
             },
             "required": [
@@ -45,27 +45,73 @@
                 }
             }
         },
-        "preprocessing": {
-            "title": "Preprocessing",
+        "global_job_kwargs": {
+            "title": "Global job kwargs",
             "type": "object",
-            "fa_icon": "fas fa-filter",
-            "description": "Phase shift, filtering, bad channels, re-referencing, motion, and splitting each row into jobs (per segment and shank).",
+            "fa_icon": "fas fa-microchip",
+            "description": "SpikeInterface job kwargs merged into every step's job kwargs (n_jobs is the task's CPUs).",
             "properties": {
-                "preprocessing_split_segments": {
+                "global_job_kwargs_chunk_duration": {
+                    "type": "string",
+                    "description": "Chunk duration of parallel jobs (e.g. 1s).",
+                    "default": "1s"
+                },
+                "global_job_kwargs_progress_bar": {
+                    "type": "boolean",
+                    "description": "Show progress bars.",
+                    "default": false
+                },
+                "global_job_kwargs_mp_context": {
+                    "type": "string",
+                    "description": "Multiprocessing start method of parallel jobs.",
+                    "enum": [
+                        "forkserver",
+                        "spawn",
+                        "fork"
+                    ],
+                    "default": "forkserver"
+                }
+            }
+        },
+        "job_dispatch": {
+            "title": "Job dispatch",
+            "type": "object",
+            "fa_icon": "fas fa-sitemap",
+            "description": "How the session's streams are split into jobs (aind-ephys-job-dispatch).",
+            "properties": {
+                "job_dispatch_split_segments": {
                     "type": "boolean",
                     "description": "Whether to split recording segments for parallel processing.",
                     "default": true
                 },
-                "preprocessing_split_groups": {
+                "job_dispatch_split_groups": {
                     "type": "boolean",
-                    "description": "Whether to process different channel groups separately.",
+                    "description": "Whether to split channel groups (shanks) for parallel processing.",
                     "default": true
                 },
-                "preprocessing_skip_timestamps_check": {
-                    "type": "boolean",
-                    "description": "Whether to skip the timestamps check.",
-                    "default": false
+                "job_dispatch_timestamps_strategy": {
+                    "type": "string",
+                    "enum": [
+                        "skip",
+                        "reset",
+                        "drop"
+                    ],
+                    "description": "Faulty timestamps: skip the check, reset the timestamps of all streams of the session, or drop the recording.",
+                    "default": "reset"
                 },
+                "job_dispatch_min_recording_duration": {
+                    "type": "number",
+                    "description": "Recordings shorter than this (seconds) are not processed; -1 keeps every recording.",
+                    "default": -1
+                }
+            }
+        },
+        "preprocessing": {
+            "title": "Preprocessing",
+            "type": "object",
+            "fa_icon": "fas fa-filter",
+            "description": "Phase shift, filtering, bad channels, re-referencing, artifacts and motion, per job.",
+            "properties": {
                 "preprocessing_filter_type": {
                     "type": "string",
                     "enum": [
@@ -140,6 +186,30 @@
                     "description": "Window length in seconds for AGC.",
                     "default": 0.01
                 },
+                "preprocessing_artifacts_recording_to_detect": {
+                    "type": "string",
+                    "description": "Recording to use for artifact detection (pipeline[<step>] refers to a step of the preprocessing pipeline).",
+                    "default": "pipeline[raw]"
+                },
+                "preprocessing_artifacts_method": {
+                    "type": "string",
+                    "enum": [
+                        "saturation",
+                        "envelope"
+                    ],
+                    "description": "Method for artifact detection and removal (saturation is skipped when no saturation threshold is known).",
+                    "default": "saturation"
+                },
+                "preprocessing_artifacts_mode": {
+                    "type": "string",
+                    "enum": [
+                        "zeros",
+                        "noise",
+                        "apodization"
+                    ],
+                    "description": "How detected artifact periods are removed.",
+                    "default": "zeros"
+                },
                 "preprocessing_motion_compute": {
                     "type": "boolean",
                     "description": "Whether to compute motion correction.",
@@ -162,16 +232,6 @@
                     ],
                     "description": "Motion correction preset algorithm.",
                     "default": "dredge_fast"
-                },
-                "preprocessing_motion_win_step_norm": {
-                    "type": "number",
-                    "description": "Normalized window step size.",
-                    "default": 0.1
-                },
-                "preprocessing_motion_win_scale_norm": {
-                    "type": "number",
-                    "description": "Normalized window scale.",
-                    "default": 0.1
                 }
             }
         },
@@ -190,7 +250,12 @@
                     "type": "integer",
                     "minimum": 1,
                     "description": "Minimum number of channels required to enable drift correction.",
-                    "default": 96
+                    "default": 64
+                },
+                "kilosort4_raise_if_fails": {
+                    "type": "boolean",
+                    "description": "Fail the task when spike sorting fails. If false, the job is skipped (its sorted folder holds the sorter log and error.txt).",
+                    "default": true
                 },
                 "kilosort4_batch_size": {
                     "type": "integer",
@@ -248,7 +313,12 @@
                     "type": "integer",
                     "minimum": 1,
                     "description": "Minimum number of channels required to enable drift correction.",
-                    "default": 96
+                    "default": 64
+                },
+                "kilosort25_raise_if_fails": {
+                    "type": "boolean",
+                    "description": "Fail the task when spike sorting fails. If false, the job is skipped (its sorted folder holds the sorter log and error.txt).",
+                    "default": true
                 },
                 "kilosort25_detect_threshold": {
                     "type": "number",
@@ -276,6 +346,22 @@
             "fa_icon": "fas fa-sort-amount-down",
             "description": "Used only when --sorter spykingcircus2: the spike sorter's parameters and the pipeline's options for it.",
             "properties": {
+                "spykingcircus2_skip_motion_correction": {
+                    "type": "boolean",
+                    "description": "Whether to skip the sorter's internal motion correction.",
+                    "default": false
+                },
+                "spykingcircus2_min_drift_channels": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Minimum number of channels required to enable drift correction.",
+                    "default": 64
+                },
+                "spykingcircus2_raise_if_fails": {
+                    "type": "boolean",
+                    "description": "Fail the task when spike sorting fails. If false, the job is skipped (its sorted folder holds the sorter log and error.txt).",
+                    "default": true
+                },
                 "spykingcircus2_general_radius_um": {
                     "type": "number",
                     "minimum": 0,
@@ -310,6 +396,22 @@
             "fa_icon": "fas fa-sort-amount-down",
             "description": "Used only when --sorter lupin: the spike sorter's parameters and the pipeline's options for it.",
             "properties": {
+                "lupin_skip_motion_correction": {
+                    "type": "boolean",
+                    "description": "Whether to skip the sorter's internal motion correction.",
+                    "default": false
+                },
+                "lupin_min_drift_channels": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Minimum number of channels required to enable drift correction.",
+                    "default": 64
+                },
+                "lupin_raise_if_fails": {
+                    "type": "boolean",
+                    "description": "Fail the task when spike sorting fails. If false, the job is skipped (its sorted folder holds the sorter log and error.txt).",
+                    "default": true
+                },
                 "lupin_apply_motion_correction": {
                     "type": "boolean",
                     "description": "Whether to apply motion correction.",
@@ -350,6 +452,27 @@
             "fa_icon": "fas fa-sort-amount-down",
             "description": "Used only when --sorter dartsort: the spike sorter's parameters and the pipeline's options for it.",
             "properties": {
+                "dartsort_skip_motion_correction": {
+                    "type": "boolean",
+                    "description": "Whether to skip the sorter's internal motion correction.",
+                    "default": false
+                },
+                "dartsort_min_drift_channels": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Minimum number of channels required to enable drift correction.",
+                    "default": 64
+                },
+                "dartsort_raise_if_fails": {
+                    "type": "boolean",
+                    "description": "Fail the task when spike sorting fails. If false, the job is skipped (its sorted folder holds the sorter log and error.txt).",
+                    "default": true
+                },
+                "dartsort_use_preprocessing_motion": {
+                    "type": "boolean",
+                    "description": "Pass the motion estimated in preprocessing to DARTsort (si_motion), undoing the motion interpolation if it was applied.",
+                    "default": true
+                },
                 "dartsort_preprocessing": {
                     "type": "string",
                     "description": "Preprocessing applied by DARTsort (e.g. \"standardize\").",
@@ -545,6 +668,25 @@
                 }
             }
         },
+        "quality_control": {
+            "title": "Quality control",
+            "type": "object",
+            "fa_icon": "fas fa-check-double",
+            "description": "Quality control metrics per job.",
+            "properties": {
+                "quality_control_compute_event_metrics": {
+                    "type": "boolean",
+                    "description": "Whether to compute the event metrics (saturation and HARP behavior events).",
+                    "default": true
+                },
+                "quality_control_min_duration_allow_failed": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Recordings shorter than this (in seconds) are allowed to fail their tagged metrics.",
+                    "default": 300
+                }
+            }
+        },
         "nwb": {
             "title": "NWB export",
             "type": "object",
@@ -626,6 +768,12 @@
             "$ref": "#/$defs/pipeline_options"
         },
         {
+            "$ref": "#/$defs/global_job_kwargs"
+        },
+        {
+            "$ref": "#/$defs/job_dispatch"
+        },
+        {
             "$ref": "#/$defs/preprocessing"
         },
         {
@@ -648,6 +796,9 @@
         },
         {
             "$ref": "#/$defs/curation"
+        },
+        {
+            "$ref": "#/$defs/quality_control"
         },
         {
             "$ref": "#/$defs/nwb"

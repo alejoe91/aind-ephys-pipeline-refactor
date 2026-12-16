@@ -4,12 +4,14 @@ process EPHYS_CURATION {
     label 'process_single'
 
     input:
-    tuple val(meta), val(postprocessed)   // the analyzer's location (read in place, not staged)
+    tuple val(meta), val(postprocessed)   // the analyzer's location (opened in place, not staged; the labels are written into it)
 
     output:
     // the job's curation, in one item: the unit labels, the curation summary and the curated sorting (+ curation.json)
     tuple val(meta), path('unit_labels_*.csv', arity: '0..*'), path('curation_*.json', arity: '0..*'),
           path('curated_*', type: 'dir', arity: '0..*'), emit: curated
+    // the analyzer, with the unit labels written into it (published from here, once its labels are in)
+    tuple val(meta), val(postprocessed), emit: analyzer
     tuple val(meta), path('unit_merges_*.json', arity: '0..*'), emit: merges
     tuple val(meta), path('{qc_*.npy,unit_classifier_*.csv}', arity: '0..*'), emit: mock
     tuple val(meta), path('data_process_curation_*.json', arity: '0..*'), emit: data_process, topic: data_process   // gathered by EPHYS_METADATA
@@ -24,6 +26,10 @@ process EPHYS_CURATION {
         --postprocessed '${postprocessed}' \\
         --n-jobs ${task.cpus} \\
         --pipeline-url ${workflow.manifest.homePage} \\
+        --pipeline-version '${workflow.manifest.version}' \\
+        --global_job_kwargs.chunk_duration '${params.global_job_kwargs_chunk_duration}' \\
+        --global_job_kwargs.progress_bar '${params.global_job_kwargs_progress_bar}' \\
+        --global_job_kwargs.mp_context '${params.global_job_kwargs_mp_context}' \\
         --qc_thresholds.rp_contamination.less '${params.curation_qc_thresholds_rp_contamination_less}' \\
         --qc_thresholds.presence_ratio.greater '${params.curation_qc_thresholds_presence_ratio_greater}' \\
         --qc_thresholds.amplitude_cutoff.less '${params.curation_qc_thresholds_amplitude_cutoff_less}' \\

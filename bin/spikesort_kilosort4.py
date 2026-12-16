@@ -67,8 +67,13 @@ cli.add_argument("--sorter.artifact_threshold", type=value, required=True)
 cli.add_argument("--sorter.max_channel_distance", type=value, required=True)
 cli.add_argument("--sorter.clear_cache", type=value, required=True)
 cli.add_argument("--sorter.use_binary_file", type=value, required=True)
+cli.add_argument("--raise_if_fails", type=value, required=True)
+cli.add_argument("--global_job_kwargs.chunk_duration", type=value, required=True)
+cli.add_argument("--global_job_kwargs.progress_bar", type=value, required=True)
+cli.add_argument("--global_job_kwargs.mp_context", type=value, required=True)
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli.add_argument("--pipeline-url", dest="pipeline_url", required=True)   # recorded as the code URL in the processing metadata
+cli.add_argument("--pipeline-version", dest="pipeline_version", required=True)   # recorded as the code version
 cli_args = cli.parse_args()
 
 # Nextflow stages every input into the task directory; outputs are written there too
@@ -126,11 +131,10 @@ def read_kilosort4_motion(sorter_output_folder: str | Path, recording: si.BaseRe
 def run() -> None:
     """Entrypoint for the spike sorting step."""
     args = vars(cli_args)
+    global_job_kwargs = {k: args[f"global_job_kwargs.{k}"] for k in ("chunk_duration", "progress_bar", "mp_context")}
     spikesorting_params = {
-        "job_kwargs": {
-            "chunk_duration": "1s",
-            "progress_bar": False,
-        },
+        "job_kwargs": {},
+        "raise_if_fails": args["raise_if_fails"],
         "skip_motion_correction": args["skip_motion_correction"],
         "min_drift_channels": args["min_drift_channels"],
         "sorter": {
@@ -146,6 +150,7 @@ def run() -> None:
     }
 
     SKIP_MOTION_CORRECTION = spikesorting_params.get("skip_motion_correction", False)
+    RAISE_IF_FAILS = spikesorting_params.get("raise_if_fails", True)
     MIN_DRIFT_CHANNELS = int(spikesorting_params.get("min_drift_channels", 96))
     N_JOBS = spikesorting_params.get("n_jobs", -1)
     N_JOBS = float(N_JOBS) if isinstance(N_JOBS, str) and N_JOBS.startswith("0.") else int(N_JOBS)
@@ -160,7 +165,7 @@ def run() -> None:
 
     data_process_prefix = "data_process_spikesorting"
 
-    job_kwargs = spikesorting_params["job_kwargs"]
+    job_kwargs = {**global_job_kwargs, **spikesorting_params.get("job_kwargs", {})}
     job_kwargs["n_jobs"] = N_JOBS
     si.set_global_job_kwargs(**job_kwargs)
 
@@ -168,6 +173,7 @@ def run() -> None:
 
     ####### SPIKESORTING ########
     logging.info(f"\n\nSPIKE SORTING WITH {SORTER_NAME.upper()}\n")
+    logging.info(f"\tRAISE_IF_FAILS: {RAISE_IF_FAILS}")
     logging.info(f"\tSKIP_MOTION_CORRECTION: {SKIP_MOTION_CORRECTION}")
     logging.info(f"\tMIN_DRIFT_CHANNELS: {MIN_DRIFT_CHANNELS}")
     logging.info(f"\tN_JOBS: {N_JOBS}")
@@ -213,7 +219,7 @@ def run() -> None:
             # create an empty result file (needed for pipeline)
             sorting_output_folder.mkdir(parents=True, exist_ok=True)
             error_file = sorting_output_folder / "error.txt"
-            error_file.write_text("Too many bad channels")
+            error_file.write_text(f"Could not load preprocessed recording: {e}")
             continue
 
         # we need to concatenate segments for KS
@@ -295,7 +301,14 @@ def run() -> None:
                 spike_sorter_log = json.load(f)
             logging.info("\n\tSPIKE SORTING FAILED!\nError log:\n")
             pprint(spike_sorter_log)
-            raise   # a failed sorting fails the task; bin/exit_codes.py gives its exit code
+            if RAISE_IF_FAILS:
+                raise   # a failed sorting fails the task; bin/exit_codes.py gives its exit code
+            # save log to results; error.txt makes the module report the job as 'skipped'
+            sorting_output_folder.mkdir(parents=True, exist_ok=True)
+            shutil.copy(log_file, sorting_output_folder)
+            (sorting_output_folder / "error.txt").write_text(f"Spike sorting failed: {e}")
+            sorting_outputs = dict()
+            sorting_params = dict()
 
         t_sorting_end = time.perf_counter()
         elapsed_time_sorting = np.round(t_sorting_end - t_sorting_start, 2)
@@ -307,6 +320,7 @@ def run() -> None:
             experimenters=["AIND Pipeline"],
             code=Code(
                 url=cli_args.pipeline_url,
+                version=cli_args.pipeline_version,
                 parameters=sorting_params
             ),
             start_date_time=datetime_start_sorting,

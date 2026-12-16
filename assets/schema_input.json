@@ -2,7 +2,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://raw.githubusercontent.com/AllenNeuralDynamics/aind-ephys-pipeline-refactor/main/assets/schema_input.json",
     "title": "AIND Ephys Pipeline sample sheet",
-    "description": "One row per stream to process: its format, where it is, which stream, and the interval to work on.",
+    "description": "One row per session: its input type, where it is, the streams to skip and the interval to work on. Job dispatch finds the session's streams.",
     "type": "array",
     "items": {
         "type": "object",
@@ -13,19 +13,19 @@
                 "errorMessage": "id must be given and cannot contain spaces",
                 "meta": ["id"]
             },
-            "format": {
+            "input": {
                 "type": "string",
                 "enum": ["aind", "spikeglx", "openephys", "nwb"],
-                "errorMessage": "format must be one of: aind, spikeglx, openephys, nwb"
+                "errorMessage": "input must be one of: aind, spikeglx, openephys, nwb"
             },
             "path": {
                 "type": "string",
-                "pattern": "^\\S.*$",
-                "errorMessage": "path must be given: the AIND stream's Zarr, the SpikeGLX or Open Ephys folder, or the NWB file"
+                "pattern": "^(s3://|https?://|/)\\S.*$",
+                "errorMessage": "path must be given (s3:// URI or absolute path): the session folder, or the NWB file"
             },
-            "stream": {
+            "skip_streams": {
                 "type": "string",
-                "errorMessage": "stream: the SpikeGLX stream (e.g. imec0.ap), the Open Ephys <experiment>_<stream>, or the NWB electrical series"
+                "errorMessage": "skip_streams: ';'-separated substrings; streams whose name contains one of them are not processed"
             },
             "start": {
                 "type": "number",
@@ -38,39 +38,15 @@
                 "errorMessage": "end must be a number of seconds (or empty: to the end)"
             }
         },
-        "required": ["id", "format", "path"],
+        "required": ["id", "input", "path"],
         "allOf": [
             {
-                "if": { "properties": { "format": { "const": "aind" } } },
+                "if": { "properties": { "input": { "enum": ["aind", "spikeglx", "openephys"] } } },
                 "then": {
-                    "properties": {
-                        "path": {
-                            "pattern": "^s3://.+/ecephys_compressed/[^/]+\\.zarr/?$",
-                            "errorMessage": "aind: path must be the s3:// URI of a stream in the session's ecephys_compressed/ folder, ending in .zarr"
-                        }
-                    },
-                    "not": { "required": ["stream"] }
-                }
-            },
-            {
-                "if": { "properties": { "format": { "enum": ["spikeglx", "openephys"] } } },
-                "then": {
-                    "required": ["stream"],
                     "properties": {
                         "path": {
                             "pattern": "^(s3://|/)\\S.*$",
-                            "errorMessage": "spikeglx / openephys: path must be the data folder (s3:// URI or absolute path)"
-                        }
-                    }
-                }
-            },
-            {
-                "if": { "properties": { "format": { "const": "nwb" } } },
-                "then": {
-                    "properties": {
-                        "path": {
-                            "pattern": "^(s3://|https://|/).+\\.nwb$",
-                            "errorMessage": "nwb: path must be the .nwb file (s3://, https:// or absolute path)"
+                            "errorMessage": "aind / spikeglx / openephys: path must be the session folder (s3:// URI or absolute path)"
                         }
                     }
                 }

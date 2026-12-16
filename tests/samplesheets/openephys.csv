@@ -1,2 +1,2 @@
-id,format,path,stream,start,end
-probeA,openephys,s3://<bucket>/ecephys_854280_2026-05-27_11-17-04/ecephys,experiment1_<Record Node NNN#stream-AP>,0,300
+id,input,path,skip_streams,start,end
+ecephys_854280,openephys,s3://<bucket>/ecephys_854280_2026-05-27_11-17-04/ecephys,,0,300

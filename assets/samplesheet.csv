@@ -1,3 +1,2 @@
-id,format,path,stream,start,end
-probeA,aind,s3://<bucket>/ecephys_<subject>_<date>_<time>/ecephys/ecephys_compressed/experiment1_Record Node 101#Neuropix-PXI-100.ProbeA-AP.zarr,,0,600
-probeB,aind,s3://<bucket>/ecephys_<subject>_<date>_<time>/ecephys/ecephys_compressed/experiment1_Record Node 101#Neuropix-PXI-100.ProbeB-AP.zarr,,,
+id,input,path,skip_streams,start,end
+ecephys_session,aind,s3://<bucket>/ecephys_<subject>_<date>_<time>,ProbeB;ProbeC,0,600

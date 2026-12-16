@@ -57,7 +57,7 @@ def listval(values):
 
 cli = argparse.ArgumentParser(description="preprocessing step of the AIND ephys pipeline", allow_abbrev=False)
 cli.add_argument("--session", dest="session", required=True)
-# the job to preprocess: one recording segment / shank of a sample sheet row (job_<recording>.json, bin/plan_jobs.py)
+# the job to preprocess: one recording segment / shank of a sample sheet row (job_<recording>.json, bin/job_dispatch.py)
 cli.add_argument("--job", dest="job", required=True)
 # step parameters: one flag per value (defaults in nextflow.config)
 cli.add_argument("--filter_type", type=value, required=True)
@@ -72,13 +72,18 @@ cli.add_argument("--default_preprocessing_pipeline.detect_and_remove_bad_channel
 cli.add_argument("--default_preprocessing_pipeline.detect_and_remove_bad_channels.seed", type=value, required=True)
 cli.add_argument("--default_preprocessing_pipeline.highpass_spatial_filter.n_channel_taper", type=value, required=True)
 cli.add_argument("--default_preprocessing_pipeline.highpass_spatial_filter.agc_window_length_s", type=value, required=True)
+cli.add_argument("--default_preprocessing_pipeline.detect_and_remove_artifacts.recording_to_detect", type=value, required=True)
+cli.add_argument("--default_preprocessing_pipeline.detect_and_remove_artifacts.method", type=value, required=True)
+cli.add_argument("--default_preprocessing_pipeline.detect_and_remove_artifacts.mode", type=value, required=True)
 cli.add_argument("--motion_correction.compute", type=value, required=True)
 cli.add_argument("--motion_correction.apply", type=value, required=True)
 cli.add_argument("--motion_correction.preset", type=value, required=True)
-cli.add_argument("--motion_correction.estimate_motion_kwargs.win_step_norm", type=value, required=True)
-cli.add_argument("--motion_correction.estimate_motion_kwargs.win_scale_norm", type=value, required=True)
+cli.add_argument("--global_job_kwargs.chunk_duration", type=value, required=True)
+cli.add_argument("--global_job_kwargs.progress_bar", type=value, required=True)
+cli.add_argument("--global_job_kwargs.mp_context", type=value, required=True)
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli.add_argument("--pipeline-url", dest="pipeline_url", required=True)   # recorded as the code URL in the processing metadata
+cli.add_argument("--pipeline-version", dest="pipeline_version", required=True)   # recorded as the code version
 cli_args = cli.parse_args()
 
 # Nextflow stages every input into the task directory; outputs are written there too
@@ -88,6 +93,10 @@ results_folder = Path(".")
 motion_presets = spre.get_motion_presets()
 
 def dump_to_json_or_pickle(recording, results_folder, base_name, relative_to):
+    if (results_folder / f"{base_name}.json").is_file():
+        (results_folder / f"{base_name}.json").unlink()
+    if (results_folder / f"{base_name}.pkl").is_file():
+        (results_folder / f"{base_name}.pkl").unlink()
     if recording.check_serializability("json"):
         recording.dump_to_json(results_folder / f"{base_name}.json", relative_to=relative_to)
     else:
@@ -97,12 +106,13 @@ def dump_to_json_or_pickle(recording, results_folder, base_name, relative_to):
 def run() -> None:
     """Entrypoint for the preprocessing step."""
     args = vars(cli_args)
+    global_job_kwargs = {
+        "chunk_duration": args["global_job_kwargs.chunk_duration"],
+        "progress_bar": args["global_job_kwargs.progress_bar"],
+        "mp_context": args["global_job_kwargs.mp_context"],
+    }
     preprocessing_params = {
-        "job_kwargs": {
-            "chunk_duration": "1s",
-            "progress_bar": False,
-            "mp_context": "spawn",
-        },
+        "job_kwargs": {},
         "filter_type": args["filter_type"],
         "remove_out_channels": args["remove_out_channels"],
         "remove_bad_channels": args["remove_bad_channels"],
@@ -125,6 +135,12 @@ def run() -> None:
                 "n_channel_taper": args["default_preprocessing_pipeline.highpass_spatial_filter.n_channel_taper"],
                 "agc_window_length_s": args["default_preprocessing_pipeline.highpass_spatial_filter.agc_window_length_s"],
             },
+            "detect_and_remove_artifacts": {
+                "recording_to_detect": args["default_preprocessing_pipeline.detect_and_remove_artifacts.recording_to_detect"],
+                "method": args["default_preprocessing_pipeline.detect_and_remove_artifacts.method"],
+                "method_kwargs": {},
+                "mode": args["default_preprocessing_pipeline.detect_and_remove_artifacts.mode"],
+            },
         },
         "motion_correction": {
             "compute": args["motion_correction.compute"],
@@ -133,10 +149,7 @@ def run() -> None:
             "detect_kwargs": {},
             "select_kwargs": {},
             "localize_peaks_kwargs": {},
-            "estimate_motion_kwargs": {
-                "win_step_norm": args["motion_correction.estimate_motion_kwargs.win_step_norm"],
-                "win_scale_norm": args["motion_correction.estimate_motion_kwargs.win_scale_norm"],
-            },
+            "estimate_motion_kwargs": {},
             "interpolate_motion_kwargs": {},
         },
     }
@@ -200,7 +213,7 @@ def run() -> None:
 
     data_process_prefix = "data_process_preprocessing"
 
-    job_kwargs = preprocessing_params["job_kwargs"]
+    job_kwargs = {**global_job_kwargs, **preprocessing_params.get("job_kwargs", {})}
     job_kwargs["n_jobs"] = N_JOBS
     si.set_global_job_kwargs(**job_kwargs)
 
@@ -217,7 +230,7 @@ def run() -> None:
         MIN_DURATION_FOR_PREPROCESSING = preprocessing_params["min_preprocessing_duration"]
     MIN_DURATION_FOR_PREPROCESSING = float(MIN_DURATION_FOR_PREPROCESSING)
 
-    # One job per task: the job file written by plan_jobs.py
+    # One job per task: the job file written by job_dispatch.py
     job_config_files = [Path(cli_args.job)]
 
     if len(job_config_files) > 0:
@@ -243,8 +256,9 @@ def run() -> None:
             recording_name = job_config["recording_name"]
             recording_dict = job_config["recording_dict"]
             skip_times = job_config.get("skip_times", False)
-            # a recording sliced to an interval is processed even when shorter than min_preprocessing_duration
+            # a recording sliced to an interval (or a debug job) is processed even when shorter than min_preprocessing_duration
             sliced = job_config.get("sliced", False)
+            debug = job_config.get("debug", False)
 
             try:
                 recording = exit_codes.retry_transient(si.load, recording_dict, base_folder=data_folder)
@@ -301,7 +315,7 @@ def run() -> None:
             if not recording.check_serializability("json"):
                 visualization_file_is_json_serializable = False
 
-            if recording.get_total_duration() < MIN_DURATION_FOR_PREPROCESSING and not sliced:
+            if recording.get_total_duration() < MIN_DURATION_FOR_PREPROCESSING and not (sliced or debug):
                 logging.info(f"\tRecording is too short ({recording.get_total_duration()}s). Skipping further processing")
                 preprocessing_notes += (
                     f"\n- Recording is too short ({recording.get_total_duration()}s). Skipping further processing\n"
@@ -349,6 +363,20 @@ def run() -> None:
                     else:
                         raise ValueError(f"Denoising strategy {DENOISING_STRATEGY} not recognized")
 
+                    if "detect_and_remove_artifacts" in preprocessing_pipeline:
+                        remove_artifacts_params = preprocessing_pipeline["detect_and_remove_artifacts"]
+                        method = remove_artifacts_params.get("method")
+                        if method == "saturation":
+                            # the threshold can come from method_kwargs or from the recording annotation
+                            method_kwargs = remove_artifacts_params.get("method_kwargs") or {}
+                            if "saturation_threshold_uV" not in recording.get_annotation_keys() \
+                                and method_kwargs.get("saturation_threshold_uV") is None:
+                                warnings.warn(
+                                    "Saturation threshold for artifact detection is not specified. "
+                                    "Skipping artifact removal."
+                                )
+                                preprocessing_pipeline.pop("detect_and_remove_artifacts", None)
+
                 # Apply preprocessing pipeline: to make it more robust, in case of failure we remove the last step and 
                 # try again, until we are left with an empty pipeline (in which case we skip preprocessing)
                 while not skip_processing and preprocessing_pipeline:
@@ -371,6 +399,7 @@ def run() -> None:
                 # Proceed with preprocessing if any step succeeded
                 if not skip_processing:
                     channel_labels = None
+                    artifact_periods = None
                     # Populate visualization data for each step of the preprocessing pipeline
                     visualization_name = "full"
                     for step_name in preprocessing_pipeline.keys():
@@ -384,6 +413,12 @@ def run() -> None:
                             # grab channel_labels from the bad channel detection step if available
                             channel_labels = step_recording._kwargs.get("channel_labels", None)
                             # add new visualization with denoised channels and removal
+                            visualization_name = "proc"
+
+                        if step_name == "detect_and_remove_artifacts":
+                            # grab method from the artifact removal step if available
+                            artifact_periods = step_recording.periods
+                            # add new visualization with artifact removal
                             visualization_name = "proc"
 
                         if preprocessing_visualization_data[recording_name]["timeseries"][visualization_name] is None:
@@ -400,6 +435,14 @@ def run() -> None:
                         logging.info(f"\tBad channel detection:")
                         for label, count in zip(labels, counts):
                             logging.info(f"\t\t{label} channels: {count}")
+                    # Log artifact periods if available
+                    if artifact_periods is not None:
+                        logging.info(f"\tArtifact detection:")
+                        if "sign" in artifact_periods.dtype.names:
+                            for sign, count in zip(*np.unique(artifact_periods['sign'], return_counts=True)):
+                                logging.info(f"\t\tFound {count} {sign} artifact periods")
+                        else:
+                            logging.info(f"\t\tFound {len(artifact_periods)} artifact periods")
 
                     # Skip further processing if too many bad channels
                     max_bad_channel_fraction = preprocessing_params["max_bad_channel_fraction"]
@@ -418,22 +461,6 @@ def run() -> None:
                     # Saving and motion correction are common to the "standard" and "custom" preprocessing pipelines
                     recording_bin = recording_processed.save(folder=preprocessing_output_folder)
 
-                    # This is used to reload the binary traces downstream
-                    dump_to_json_or_pickle(
-                        recording_bin,
-                        results_folder,
-                        binary_output_filename,
-                        relative_to=results_folder
-                    )
-
-                    # This is to reload the recordings lazily
-                    dump_to_json_or_pickle(
-                        recording_processed,
-                        results_folder,
-                        preprocessing_output_filename,
-                        relative_to=results_folder
-                    )
-
                     # Motion correction
                     recording_corrected = None
                     recording_bin_corrected = None
@@ -451,25 +478,6 @@ def run() -> None:
                         estimate_motion_kwargs["bin_s"] = MOTION_TEMPORAL_BIN_S
                         logging.info(f"\t\tUsing bin_s: {MOTION_TEMPORAL_BIN_S}")
 
-                        # the win_step_norm/win_scale_norm define the win_step_um/win_scale_um based on the probe_span
-                        probe_span = np.ptp(recording.get_channel_locations()[:, 1])
-                        if "win_step_norm" in estimate_motion_kwargs:
-                            win_step_norm = estimate_motion_kwargs.pop("win_step_norm")
-                        else:
-                            win_step_norm = None
-                        if "win_scale_norm" in estimate_motion_kwargs:
-                            win_scale_norm = estimate_motion_kwargs.pop("win_scale_norm")
-                        else:
-                            win_scale_norm = None
-                        if win_step_norm is not None:
-                            win_step_um = win_step_norm * probe_span
-                            estimate_motion_kwargs["win_step_um"] = win_step_um
-                            logging.info(f"\t\tUsing win_step_um: {win_step_um}")
-                        if win_scale_norm is not None:
-                            win_scale_um = win_scale_norm * probe_span
-                            estimate_motion_kwargs["win_scale_um"] = win_scale_um
-                            logging.info(f"\t\tUsing win_scale_um: {win_scale_um}")
-
                         motion_folder = results_folder / f"motion_{recording_name}"
                         interpolate_motion_kwargs = motion_params.get("interpolate_motion_kwargs", {})
 
@@ -484,74 +492,96 @@ def run() -> None:
                             recording_processed_c = recording_processed
 
                         # use compute motion
-                        motion = spre.compute_motion(
-                            recording_bin_c,
-                            preset=preset,
-                            folder=motion_folder,
-                            detect_kwargs=detect_kwargs,
-                            select_kwargs=select_kwargs,
-                            localize_peaks_kwargs=localize_peaks_kwargs,
-                            estimate_motion_kwargs=estimate_motion_kwargs,
-                            raise_error=False
-                        )
+                        try:
+                            # compute_motion estimates noise levels from unseeded random chunks: cache seeded ones
+                            # on the recording first so peak detection (and the removed edge channels) is reproducible
+                            si.get_noise_levels(
+                                recording_bin_c, return_in_uV=False, random_slices_kwargs=dict(seed=0)
+                            )
+                            motion = spre.compute_motion(
+                                recording_bin_c,
+                                preset=preset,
+                                folder=motion_folder,
+                                detect_kwargs=detect_kwargs,
+                                select_kwargs=select_kwargs,
+                                localize_peaks_kwargs=localize_peaks_kwargs,
+                                estimate_motion_kwargs=estimate_motion_kwargs,
+                                raise_error=False
+                            )
+                        except Exception as e:
+                            exit_codes.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
+                            logging.info(f"\tFailed to compute motion: {e}")
+                            motion = None
+
                         if motion is not None:
                             logging.info(f"\tMotion computed successfully!")
+                            recording_bin_corrected = interpolate_motion(
+                                recording_bin_c.astype("float32"),
+                                motion=motion,
+                                **interpolate_motion_kwargs
+                            )
+                            recording_corrected = interpolate_motion(
+                                recording_processed_c.astype("float32"),
+                                motion=motion,
+                                **interpolate_motion_kwargs
+                            )
+
+                            # split segments back
+                            if concat_motion:
+                                rec_corrected_list = []
+                                rec_corrected_bin_list = []
+                                start_frame = 0
+                                for segment_index in range(recording_bin.get_num_segments()):
+                                    end_frame = start_frame + recording_bin.get_num_samples(segment_index)
+                                    rec_split_corrected = recording_corrected.frame_slice(
+                                        start_frame=start_frame,
+                                        end_frame=end_frame
+                                    )
+                                    rec_corrected_list.append(rec_split_corrected)
+                                    rec_split_bin = recording_bin_corrected.frame_slice(
+                                        start_frame=start_frame,
+                                        end_frame=end_frame
+                                    )
+                                    rec_corrected_bin_list.append(rec_split_bin)
+                                    start_frame = end_frame
+                                # append all segments
+                                recording_corrected = si.append_recordings(rec_corrected_list)
+                                recording_bin_corrected = si.append_recordings(rec_corrected_bin_list)
+
                             if motion_params["apply"]:
                                 logging.info(f"\tApplying motion correction")
-                                recording_bin_corrected = interpolate_motion(
-                                    recording_bin_c.astype("float32"),
-                                    motion=motion,
-                                    **interpolate_motion_kwargs
-                                )
-                                recording_corrected = interpolate_motion(
-                                    recording_processed_c.astype("float32"),
-                                    motion=motion,
-                                    **interpolate_motion_kwargs
-                                )
-
-                                # split segments back
-                                if concat_motion:
-                                    rec_corrected_list = []
-                                    rec_corrected_bin_list = []
-                                    for segment_index in range(recording_bin.get_num_segments()):
-                                        num_samples = recording_bin.get_num_samples(segment_index)
-                                        if segment_index == 0:
-                                            start_frame = 0
-                                        else:
-                                            start_frame = recording_bin.get_num_samples(segment_index - 1)
-                                        end_frame = start_frame + num_samples
-                                        rec_split_corrected = recording_corrected.frame_slice(
-                                            start_frame=start_frame,
-                                            end_frame=end_frame
-                                        )
-                                        rec_corrected_list.append(rec_split_corrected)
-                                        rec_split_bin = recording_bin_corrected.frame_slice(
-                                            start_frame=start_frame,
-                                            end_frame=end_frame
-                                        )
-                                        rec_corrected_bin_list.append(rec_split_bin)
-                                    # append all segments
-                                    recording_corrected = si.append_recordings(rec_corrected_list)
-                                    recording_bin_corrected = si.append_recordings(rec_corrected_bin_list)
-
-                            if motion_params["apply"]:
                                 recording_processed = recording_corrected
                                 recording_bin = recording_bin_corrected
-                                # if motion is applied, the recording is no longer json serializable since
-                                # it contains the motion object which is not json serializable
-                                visualization_file_is_json_serializable = False
                         else:
                             logging.info(f"\tMotion computation failed. Skipping motion correction")
                             preprocessing_notes += "\n- Motion computation failed. Skipping motion correction.\n"
+                            if motion_folder.is_dir():
+                                shutil.rmtree(motion_folder)
 
-                        # this is to reload the motion-corrected recording lazily
-                        if recording_corrected is not None:     
-                            dump_to_json_or_pickle(
-                                recording_corrected,
-                                results_folder,
-                                motioncorrected_output_filename,
-                                relative_to=results_folder
-                            )
+                    # This is used to reload the binary traces downstream
+                    dump_to_json_or_pickle(
+                        recording_bin,
+                        results_folder,
+                        binary_output_filename,
+                        relative_to=results_folder
+                    )
+
+                    # This is to reload the recordings lazily
+                    dump_to_json_or_pickle(
+                        recording_processed,
+                        results_folder,
+                        preprocessing_output_filename,
+                        relative_to=results_folder
+                    )
+
+                    # this is to reload the motion-corrected recording lazily
+                    if recording_corrected is not None:     
+                        dump_to_json_or_pickle(
+                            recording_corrected,
+                            results_folder,
+                            motioncorrected_output_filename,
+                            relative_to=results_folder
+                        )
 
                     recording_drift = recording_bin
                     drift_relative_folder = results_folder
@@ -597,6 +627,7 @@ def run() -> None:
                 experimenters=["AIND Pipeline"],
                 code=Code(
                     url=cli_args.pipeline_url,
+                    version=cli_args.pipeline_version,
                     parameters=preprocessing_params
                 ),
                 start_date_time=datetime_start_preproc,

@@ -28,6 +28,15 @@ process DARTSORT_SPIKESORT {
         ${motion_arg} \\
         --n-jobs ${task.cpus} \\
         --pipeline-url ${workflow.manifest.homePage} \\
+        --pipeline-version '${workflow.manifest.version}' \\
+        --global_job_kwargs.chunk_duration '${params.global_job_kwargs_chunk_duration}' \\
+        --global_job_kwargs.progress_bar '${params.global_job_kwargs_progress_bar}' \\
+        --global_job_kwargs.mp_context '${params.global_job_kwargs_mp_context}' \\
+        --skip_motion_correction '${params.dartsort_skip_motion_correction}' \\
+        --min_drift_channels '${params.dartsort_min_drift_channels}' \\
+        --raise_if_fails '${params.dartsort_raise_if_fails}' \\
+        --use_preprocessing_motion '${params.dartsort_use_preprocessing_motion}' \\
+        --preprocessing.motion_correction.apply '${params.preprocessing_motion_apply}' \\
         --sorter.preprocessing '${params.dartsort_preprocessing}' \\
         --sorter.work_in_tmpdir '${params.dartsort_work_in_tmpdir}' \\
         --sorter.copy_recording_to_tmpdir '${params.dartsort_copy_recording_to_tmpdir}' \\

@@ -1,3 +1,2 @@
-id,format,path,stream,start,end
-probeA,aind,s3://aind-open-data/ecephys_879440_2026-08-17_15-10-44/ecephys/ecephys_compressed/experiment1_Record Node 101#Neuropix-PXI-100.ProbeC-AP.zarr,,0,600
-probeB,aind,s3://aind-open-data/ecephys_879440_2026-08-17_15-10-44/ecephys/ecephys_compressed/experiment1_Record Node 103#Neuropix-PXI-100.ProbeD-AP.zarr,,600,900
+id,input,path,skip_streams,start,end
+ecephys_879440,aind,s3://aind-open-data/ecephys_879440_2026-08-17_15-10-44,ProbeE;ProbeF,0,600

@@ -6,17 +6,16 @@ This document describes the output produced by the pipeline. The steps run in th
 workflow outputs (the `output {}` block of `main.nf`) publish their results to the results directory: the
 pipeline's `outputDir`: `RESULTS_PATH`, or `-output-dir` when given (`nextflow.config`). Each job's results are
 published as soon as its task finishes, renamed into the layout below; the session-level files (AIND metadata, the
-quality control report, NWB files, provenance) when their step finishes. Converted SpikeGLX, Open Ephys and NWB
-streams are written to `raw/` directly by the conversion step.
+quality control report, NWB files, provenance) when their step finishes.
 
 ## Pipeline overview
 
 The pipeline is built using [Nextflow](https://www.nextflow.io/) and processes data with the following steps. The
-steps marked *per job* run once for each job: job planning splits each sample sheet row into one job per shank
-(channel group) and, with `preprocessing_split_segments`, recording segment.
+steps marked *per job* run once for each job: job dispatch splits each stream of the session into one job per shank
+(channel group) and, with `job_dispatch_split_segments`, recording segment.
 
-- [Conversion](#conversion) (`EPHYS_CONVERT`, SpikeGLX, Open Ephys and NWB rows only)
-- [Preprocessing](#preprocessing) (`EPHYS_PLAN` per sample sheet row, then `EPHYS_PREPROCESSING` per job)
+- [Job dispatch](#job-dispatch) (`EPHYS_JOB_DISPATCH`, once per session)
+- [Preprocessing](#preprocessing) (`EPHYS_PREPROCESSING`, per job)
 - [Spike sorting](#spike-sorting) (`KILOSORT25_SPIKESORT`, `KILOSORT4_SPIKESORT`, `SPYKINGCIRCUS2_SPIKESORT`,
   `LUPIN_SPIKESORT` or `DARTSORT_SPIKESORT`, per job)
 - [Postprocessing](#postprocessing) (`EPHYS_POSTPROCESSING`, per job)
@@ -28,23 +27,26 @@ steps marked *per job* run once for each job: job planning splits each sample sh
 - [Provenance](#provenance) (`EPHYS_PROVENANCE`)
 - [Nextflow reports](#nextflow-reports)
 
-### Conversion
+### Job dispatch
 
-For SpikeGLX, Open Ephys and NWB rows, `EPHYS_CONVERT` reads the row's stream (and its LFP stream), slices it to
-the row's interval and writes it once as a compressed Zarr to the work directory, so the following steps read it in
-place like an AIND stream. Not published.
+`EPHYS_JOB_DISPATCH` (a port of [aind-ephys-job-dispatch](https://github.com/AllenNeuralDynamics/aind-ephys-job-dispatch))
+finds the session's AP streams and their LFP streams (see [usage.md](usage.md#input)), leaving out the
+`skip_streams` matches, applies the `job_dispatch_timestamps_strategy` and `job_dispatch_min_recording_duration`,
+slices the streams to the sample sheet interval and splits them into jobs (per recording segment and shank, e.g. for
+NP2.0 four-shank probes). It writes a `job_<recording>.json` description of each job that the following steps read
+(not published). `<recording>` names every per-job output below, e.g.
+`experiment1_Record Node 101#Neuropix-PXI-100.ProbeA-AP_recording1_group0` (AIND, Open Ephys) or
+`block0_imec0.ap_recording1` (SpikeGLX).
 
 ### Preprocessing
 
-`EPHYS_PLAN` opens each row's stream in place (metadata and timestamps only), slices it to the row's interval and
-splits it into jobs (per recording segment and shank, e.g. for NP2.0 four-shank probes), writing a
-`job_<recording>.json` description of each that the following steps read (not published).
 [aind-ephys-preprocessing](https://github.com/AllenNeuralDynamics/aind-ephys-preprocessing) (`EPHYS_PREPROCESSING`,
 one task per job) then prepares each job's recording:
 
 - phase shift correction
 - highpass (default) or bandpass filtering
 - denoising: bad channel removal, then common median reference (`cmr`) or highpass spatial filter (`destripe`)
+- artifact removal (`preprocessing_artifacts_*`, by default saturation detection)
 - motion estimation, and optionally correction
 
 Recordings shorter than `preprocessing_min_preprocessing_duration` or with too many bad channels are skipped.
@@ -76,8 +78,9 @@ preprocessed recording and the sorting into a SpikeInterface `SortingAnalyzer`:
 Only `random_spikes` and `templates` are required; the others can be switched off (see
 [usage.md](usage.md#setting-step-parameters)).
 
-Published per job to `postprocessed/<recording>.zarr`. The following steps read the analyzer in place (only
-the arrays they use), without copying it into their tasks.
+Published per job to `postprocessed/<recording>.zarr` once curation has written its unit labels into it (sorted
+jobs only; the placeholder analyzers of skipped jobs are not published). The following steps read the analyzer in
+place (only the arrays they use), without copying it into their tasks.
 
 ### Curation
 
@@ -91,9 +94,10 @@ the arrays they use), without copying it into their tasks.
 - good, MUA or noise classification with [Bombcell](https://zenodo.org/records/8172822)
 - automatic merge suggestions with [SLAy](https://www.biorxiv.org/content/10.1101/2025.06.20.660590v2)
 
-Curation also saves the curated sorting, with the unit labels as unit properties, and `curation.json`; published
-per job to `curated/<recording>`. The analyzer in `postprocessed/` is not modified: its labels are in
-`curated/<recording>` and in the unit labels table.
+Curation writes the unit labels into the analyzer in place, as sorting properties (`default_qc`, `unitrefine_*`,
+`bombcell_label` and the `decoder_label` / `decoder_probability` aliases), so `postprocessed/<recording>.zarr` carries
+them. It also saves the curated sorting, with the same labels as unit properties, and `curation.json`; published
+per job to `curated/<recording>`.
 
 ### Visualization
 
@@ -111,8 +115,8 @@ The links are gathered in `visualization_output.json` by the AIND metadata step.
 
 `EPHYS_METADATA` (from [aind-ephys-results-collector](https://github.com/AllenNeuralDynamics/aind-ephys-results-collector))
 writes the session-level AIND metadata from small JSON files only: `processing.json` (every step's data process,
-merged with the session's own processing record), the derived `data_description.json`, `visualization_output.json`
-and a copy of the session's other metadata files. Published at the root of the results directory.
+with the pipeline URL and version as its code, merged with the session's own processing record), the derived
+`data_description.json`, `visualization_output.json` and a copy of the session's other metadata files. Published at the root of the results directory.
 
 ### Quality control
 
@@ -121,12 +125,16 @@ checks on each job's results (`EPHYS_QUALITYCONTROL`, one task per job, from tha
 soon as the job's visualization is done, without waiting for the other jobs), and
 [aind-ephys-qc-collector](https://github.com/AllenNeuralDynamics/aind-ephys-qc-collector) merges them into a
 single quality control report with its figures (`EPHYS_QCCOLLECTOR`). The collector's outputs are published at the
-root of the results directory.
+root of the results directory. With `quality_control_compute_event_metrics` (default on), QC also computes the event
+metrics: saturation, and the HARP behavior events when the session's `behavior/` folder is staged (not for an AIND
+session read in place on S3, of which only the metadata files are staged). Recordings shorter than
+`quality_control_min_duration_allow_failed` (300 s) are allowed to fail their tagged metrics.
 
 ### NWB export
 
-- `NWB_LFP` ([aind-ecephys-nwb](https://github.com/AllenNeuralDynamics/aind-ecephys-nwb)) computes the LFP of each
-  sample sheet row in parallel, right after its preprocessing (when `nwb_ecephys_write_lfp` is on, the default).
+- `NWB_LFP` ([aind-ecephys-nwb](https://github.com/AllenNeuralDynamics/aind-ecephys-nwb)) computes the session's LFP
+  as soon as job dispatch is done, in parallel with the per-job steps (when `nwb_ecephys_write_lfp` is on, the
+  default).
 - `NWB_ECEPHYS` writes session and subject information, the ecephys metadata, the LFP and, optionally, raw data
   (`nwb_ecephys_write_raw`, default off).
 - [aind-units-nwb](https://github.com/AllenNeuralDynamics/aind-units-nwb) (`NWB_UNITS`) adds the sorted and curated
@@ -139,7 +147,9 @@ Zarr by default (`nwb_ecephys_backend`: `zarr` or `hdf5`). Published to `nwb/`.
 
 `EPHYS_PROVENANCE` writes `provenance.json` at the root of the results directory, with:
 
-- the pipeline URL and version (also the tag of the container images), the sorter and the command line
+- the pipeline URL and version (`pipeline_url`, `pipeline_version`), the commit and revision that ran
+  (`pipeline_commit`, `pipeline_revision`, set when Nextflow runs the pipeline from its repository, e.g. with `-r`), the tag of the
+  container images (`container_tag`, the pipeline version), the sorter and the command line
 - the parameters of the run (`parameters`): the defaults from `nextflow.config` with `-params-file` and
   command line values applied, as the modules passed them to the steps
 
@@ -163,15 +173,14 @@ nextflow run main.nf -profile docker --input samplesheet.csv \
 ```
 <outputDir>/
 ├── preprocessed/                 # preprocessing
-│   ├── <recording>.json          #   preprocessed recording, one per stream
+│   ├── <recording>.json          #   preprocessed recording, one per job
 │   └── motion/<recording>/       #   estimated motion
-├── spikesorted/                  # raw spike sorting output, one folder per stream
+├── spikesorted/                  # raw spike sorting output, one folder per job
 │   └── motion/<recording>/       #   motion estimated by the sorter, when available
-├── postprocessed/                # SortingAnalyzer (Zarr), one per stream
-├── curated/                      # curated sorting, one folder per stream
+├── postprocessed/                # SortingAnalyzer (Zarr) with the unit labels, one per sorted job
+├── curated/                      # curated sorting, one folder per job
 │   └── <recording>/curation.json
-├── raw/<id>_<start>s-<end>/      # converted SpikeGLX / Open Ephys / NWB streams (Zarr), referenced by the analyzers
-├── visualization_output.json     # links to the interactive visualizations, per stream
+├── visualization_output.json     # links to the interactive visualizations, per job
 ├── processing.json               # processing steps, parameters and execution times
 ├── data_description.json         # the derived data asset (AIND metadata), plus the session's other metadata files
 ├── quality_control/              # quality control figures

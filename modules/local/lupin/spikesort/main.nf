@@ -26,6 +26,13 @@ process LUPIN_SPIKESORT {
         ${binary_arg} \\
         --n-jobs ${task.cpus} \\
         --pipeline-url ${workflow.manifest.homePage} \\
+        --pipeline-version '${workflow.manifest.version}' \\
+        --global_job_kwargs.chunk_duration '${params.global_job_kwargs_chunk_duration}' \\
+        --global_job_kwargs.progress_bar '${params.global_job_kwargs_progress_bar}' \\
+        --global_job_kwargs.mp_context '${params.global_job_kwargs_mp_context}' \\
+        --skip_motion_correction '${params.lupin_skip_motion_correction}' \\
+        --min_drift_channels '${params.lupin_min_drift_channels}' \\
+        --raise_if_fails '${params.lupin_raise_if_fails}' \\
         --sorter.apply_motion_correction '${params.lupin_apply_motion_correction}' \\
         --sorter.cache_preprocessing_mode '${params.lupin_cache_preprocessing_mode}' \\
         --sorter.detect_threshold '${params.lupin_detect_threshold}' \\

@@ -85,8 +85,12 @@ cli.add_argument("--unitrefine.sua_mua_classifier", type=value, required=True)
 cli.add_argument("--noise_strategy", type=value, required=True)
 cli.add_argument("--slay.template_similarity.templates_diff", type=value, required=True)
 cli.add_argument("--slay.slay.slay_threshold", type=value, required=True)
+cli.add_argument("--global_job_kwargs.chunk_duration", type=value, required=True)
+cli.add_argument("--global_job_kwargs.progress_bar", type=value, required=True)
+cli.add_argument("--global_job_kwargs.mp_context", type=value, required=True)
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli.add_argument("--pipeline-url", dest="pipeline_url", required=True)   # recorded as the code URL in the processing metadata
+cli.add_argument("--pipeline-version", dest="pipeline_version", required=True)   # recorded as the code version
 cli_args = cli.parse_args()
 
 # Nextflow stages every input into the task directory; outputs are written there too
@@ -169,6 +173,21 @@ def check_bombcell_params(bombcell_params, metrics):
     return all_available, missing_metrics
 
 
+def write_unit_property(analyzer, key, values):
+    """Writes a unit label column into the analyzer (zarr) at its location, replacing any previous one.
+
+    Re-running curation overwrites the labels on purpose: the analyzer always holds the labels of the last run.
+    """
+    if analyzer.is_read_only():
+        raise PermissionError(f"The analyzer at {analyzer.folder} is read-only: cannot write the unit labels")
+    properties = analyzer._get_zarr_root(mode="r+")["sorting"]["properties"]
+    if key in properties:
+        # assigning in place into an existing array would truncate longer strings to its dtype (e.g. <U3)
+        del properties[key]
+    # save=True writes the array and re-consolidates the zarr metadata
+    analyzer.set_sorting_property(key, values, save=True)
+
+
 def run() -> None:
     """Entrypoint for the curation step."""
     ####### CURATION ########
@@ -176,11 +195,13 @@ def run() -> None:
     t_curation_start_all = time.perf_counter()
 
     args = vars(cli_args)
+    global_job_kwargs = {
+        "chunk_duration": args["global_job_kwargs.chunk_duration"],
+        "progress_bar": args["global_job_kwargs.progress_bar"],
+        "mp_context": args["global_job_kwargs.mp_context"],
+    }
     curation_params = {
-        "job_kwargs": {
-            "chunk_duration": "1s",
-            "progress_bar": False,
-        },
+        "job_kwargs": {},
         "qc_thresholds": {
             "rp_contamination": {
                 "less": args["qc_thresholds.rp_contamination.less"],
@@ -297,7 +318,7 @@ def run() -> None:
 
     data_process_prefix = "data_process_curation"
 
-    job_kwargs = curation_params.pop("job_kwargs")
+    job_kwargs = {**global_job_kwargs, **curation_params.pop("job_kwargs", {})}
     job_kwargs["n_jobs"] = N_JOBS
     si.set_global_job_kwargs(**job_kwargs)
 
@@ -320,8 +341,13 @@ def run() -> None:
             recording_name = recording_name[:recording_name.find(".zarr")]
         curation_output_process_json = results_folder / f"{data_process_prefix}_{recording_name}.json"
 
+        # opened writable: the unit labels are written into it (credentials for S3, never the anonymous fallback)
+        backend_options = {"storage_options": {"anon": False}} if "://" in postprocessed_folder else None
         try:
-            analyzer = exit_codes.retry_transient(si.load, postprocessed_folder)
+            # only the extensions curation reads are loaded (below), never waveforms / principal_components
+            analyzer = exit_codes.retry_transient(
+                si.load, postprocessed_folder, load_extensions=False, backend_options=backend_options
+            )
             logging.info(f"Curating recording: {recording_name}")
         except Exception as e:
             exit_codes.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
@@ -331,10 +357,16 @@ def run() -> None:
 
         n_units = int(len(analyzer.unit_ids))
 
+        # Load what curation needs before anything else: the metrics for the labels, and random_spikes / templates /
+        # template_similarity for SLAy. select_units() below copies only the extensions loaded so far; a missing
+        # `templates` makes SLAy recompute it from the recording (read from S3 on 1 CPU: hours per probe)
+        for extension_name in ("random_spikes", "templates", "template_similarity"):
+            exit_codes.retry_transient(analyzer.get_extension, extension_name, what=f"loading {extension_name}")
+
         # UnitRefine (noise/mua/sua)
         n_units = len(analyzer.unit_ids)
-        qm_ext = analyzer.get_extension("quality_metrics")
-        tm_ext = analyzer.get_extension("template_metrics")
+        qm_ext = exit_codes.retry_transient(analyzer.get_extension, "quality_metrics", what="loading quality_metrics")
+        tm_ext = exit_codes.retry_transient(analyzer.get_extension, "template_metrics", what="loading template_metrics")
 
         curation_outputs = {"total_units": n_units}
         curation_params["recording_name"] = recording_name
@@ -572,20 +604,22 @@ def run() -> None:
         with open(results_folder / f"curation_{recording_name}.json", "w") as f:
             f.write(curation_model.model_dump_json(indent=4))
 
-        # The curated sorting (published as curated/<recording>): the analyzer's sorting with the unit labels as unit
-        # properties (and the decoder_label / decoder_probability aliases), plus the curation JSON. The analyzer is
-        # not modified (it is an input, read in place).
+        # The unit labels (and the decoder_label / decoder_probability aliases) are written into the analyzer at its
+        # location, and are unit properties of the curated sorting (published as curated/<recording>, with the
+        # curation JSON). Skipped jobs (placeholder analyzer, no metrics) never get here.
         curated_sorting = analyzer.sorting
         for label in all_labels_df.columns:
-            values = all_labels_df[label].values
+            # fixed-width unicode / numeric arrays: SpikeInterface does not save object arrays to zarr (only a warning)
             if "_label" in label:
-                values = np.array(values).astype("str")
-            curated_sorting.set_property(label, values)
+                values = np.asarray(all_labels_df[label].values, dtype="U")
+            else:
+                values = np.asarray(all_labels_df[label].tolist())
+            write_unit_property(analyzer, label, values)
             # backward-compatibility
             if label == "unitrefine_label":
-                curated_sorting.set_property("decoder_label", values)
+                write_unit_property(analyzer, "decoder_label", values)
             if label == "unitrefine_probability":
-                curated_sorting.set_property("decoder_probability", values)
+                write_unit_property(analyzer, "decoder_probability", values)
         curated_folder = results_folder / f"curated_{recording_name}"
         logging.info(f"\tSaving curated sorting to {curated_folder}")
         curated_sorting.save(folder=curated_folder)
@@ -640,6 +674,7 @@ def run() -> None:
             experimenters=["AIND Pipeline"],
             code=Code(
                 url=cli_args.pipeline_url,
+                version=cli_args.pipeline_version,
                 parameters=curation_params
             ),
             start_date_time=datetime_start_curation,

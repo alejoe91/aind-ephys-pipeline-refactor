@@ -19,9 +19,7 @@ from matplotlib.lines import Line2D
 from scipy.signal import welch, savgol_filter
 
 import spikeinterface as si
-from spikeinterface.core.core_tools import check_json
 import spikeinterface.preprocessing as spre
-from spikeinterface.curation import validate_curation_dict
 import spikeinterface.widgets as sw
 
 from aind_data_schema_models.modalities import Modality
@@ -82,6 +80,7 @@ def load_preprocessed_recording(preprocessed_json_file, session_name, ecephys_fo
         if recording_preprocessed is None:
             try:
                 json_str = json.dumps(json.load(open(preprocessed_json_file)))
+                json_str_remapped = json_str
                 if "ecephys_session" in json_str:
                     json_str_remapped = json_str.replace("ecephys_session", ecephys_folder.name)
                 elif ecephys_folder.name != session_name and session_name in json_str:
@@ -118,6 +117,29 @@ def get_recording_relative_path(recording):
                 relative_path = file_path[substring_index:]
                 break
     return relative_path
+
+
+def find_recording_of_type(recording: si.BaseRecording, recording_type: type) -> si.BaseRecording | None:
+    """
+    Find a recording of a specific type within a preprocessed recording.
+
+    Parameters
+    ----------
+    recording : BaseRecording
+        The preprocessed recording object.
+    recording_type : type
+        The type of recording to find.
+
+    Returns
+    -------
+    BaseRecording | None
+        The recording of the specified type if found, otherwise None.
+    """
+    if isinstance(recording, recording_type):
+        return recording
+    elif recording.get_parent() is not None:
+        return find_recording_of_type(recording.get_parent(), recording_type)
+    return None
 
 
 ### METRICS GENERATION FUNCTIONS ###
@@ -348,7 +370,8 @@ def generate_raw_qc(
     recording_preprocessed: si.BaseRecording | None = None,
     processing: Processing | None = None,
     visualization_output: dict | None = None,
-    allow_failed_metrics: bool = False
+    allow_failed_metrics: bool = False,
+    channel_labels: np.ndarray | None = None,
 ) -> dict[str : list[QCMetric]]:
     """
     Generate raw data quality control metrics for a given recording.
@@ -371,6 +394,8 @@ def generate_raw_qc(
         The processing metadata object.
     visualization_output : dict | None, default: None
         The visualization output dict.
+    channel_labels : np.ndarray | None, default: None
+        The channel labels from preprocessing. If given, `processing` is not used for them.
 
     Returns
     -------
@@ -385,8 +410,7 @@ def generate_raw_qc(
     status_pass = QCStatus(evaluator="", status=Status.PASS, timestamp=now)
     recording_name_abbrv = recording_abbrv_name(recording_name)
 
-    channel_labels = None
-    if processing is not None:
+    if channel_labels is None and processing is not None:
         try:
             data_processes = processing.data_processes
             for data_process in data_processes:
@@ -414,21 +438,18 @@ def generate_raw_qc(
         "type": "dropdown",
     }
     value = DropdownMetric(**value_with_options)
-    if visualization_output is not None:
-        if recording_name in visualization_output:
-            timeseries_link = visualization_output[recording_name].get("timeseries")
+    timeseries_str = None
+    if visualization_output is not None and recording_name in visualization_output:
+        timeseries_link = visualization_output[recording_name].get("timeseries")
+        if timeseries_link is not None:
             timeseries_str = f"[Sortingview]({timeseries_link})"
-        else:
-            timeseries_str = None
-    else:
-        timeseries_str = None
 
     raw_metric_description = (
         "This metric displays raw data snippets for both for AP and LFP streams. "
         "Check out the snippets for abnormal noise or lack of spikes."
     )
     if timeseries_str is not None:
-        raw_metric_description += f"Raw data can also be visualized in {timeseries_str}"
+        raw_metric_description += f" Raw data can also be visualized in {timeseries_str}"
 
     raw_data_metric = QCMetric(
         name=f"Raw data {recording_name_abbrv}",
@@ -713,6 +734,7 @@ def generate_event_qc(
     recording: si.BaseRecording,
     recording_name: str,
     output_qc_path: Path,
+    recording_preprocessed: si.BaseRecording | None = None,
     relative_to: Path | None = None,
     event_dict: dict | None = None,
     event_keys: list[str] = ["licktime", "optogeneticstime"],
@@ -736,62 +758,113 @@ def generate_event_qc(
 
     logging.info("Generating SATURATION metric")
 
-    probes_info = recording.get_annotation("probes_info")
-    if probes_info is None:
-        saturation_threshold_uv = None
-    else:
-        part_number = recording.get_annotation("probes_info")[0].get("part_number")
-        saturation_threshold_uv = saturation_thresholds_uv.get(part_number)
-
     metrics = []
-    if saturation_threshold_uv is None:
-        logging.info(
-            f"\tSaturation threshold for {recording_name} not available. "
-            "Cannot generate saturation metrics."
-        )
-    else:
-        pos_evts, neg_evts = find_saturation_events(recording, saturation_threshold_uv, **job_kwargs)
+    # Check if saturation events are already available in the preprocessed recording
+    recording_saturation = None
+    pos_evts, neg_evts = [], []
+    signed = True
+    if recording_preprocessed is not None:
+        from spikeinterface.preprocessing.detect_artifacts import DetectAndRemoveArtifactsRecording
 
-        if len(pos_evts) > 0:
+        recording_saturation = find_recording_of_type(recording_preprocessed, DetectAndRemoveArtifactsRecording)
+    if recording_saturation is not None and recording_saturation._kwargs["method"] == "saturation":
+        logging.info(f"\tSaturation events already detected in preprocessed recording.")
+        periods = recording_saturation.periods
+        if "sign" in periods.dtype.names:
+            pos_evts = periods[periods["sign"] == "positive"]
+            neg_evts = periods[periods["sign"] == "negative"]
+        else:
+            # sign is not available (e.g., dropped on JSON reload): plot events as unsigned
+            # (stored in pos_evts to reuse the plotting code)
+            signed = False
+            pos_evts = periods
+    else:
+        # No preprocessed recording, or another artifact detection method was used, not "saturation"
+        recording_saturation = None
+
+    if recording_saturation is None:
+        if "saturation_threshold_uV" in recording.get_annotation_keys():
+            logging.info(f"\tUsing saturation threshold from recording annotation.")
+            saturation_threshold_uV = recording.get_annotation("saturation_threshold_uV")
+        else:
+            probe = recording.get_probegroup().probes[0]
+            saturation_threshold_uV = None
+            # Use probeinterface_library to lookup the saturation threshold for the probe part number
+            try:
+                from probeinterface.neuropixels_tools import build_neuropixels_probe
+                probe_from_catalogue = build_neuropixels_probe(probe.model_name)
+                saturation_threshold_uV = compute_saturation_threshold_from_probe(probe_from_catalogue, stream_name="ap")
+                if saturation_threshold_uV is not None:
+                    logging.info(f"\tUsing saturation threshold from probe catalogue.")
+            except Exception as e:
+                pass
+            if saturation_threshold_uV is None:
+                # Last resort, use internal lookup table
+                logging.info(f"\tUsing saturation threshold from internal lookup table.")
+                saturation_threshold_uV = saturation_thresholds_uv.get(probe.model_name)
+
+        if saturation_threshold_uV is None:
+            logging.info(
+                f"\tSaturation threshold for {recording_name} not available. "
+                "Cannot generate saturation metrics."
+            )
+        else:
+            periods = spre.detect_saturation_periods(
+                recording, saturation_threshold_uV=saturation_threshold_uV, signed=True, job_kwargs=job_kwargs
+            )
+            pos_evts = periods[periods["sign"] == "positive"]
+            neg_evts = periods[periods["sign"] == "negative"]
+
+    if len(pos_evts) > 0 or len(neg_evts) > 0:
+        if not signed:
+            logging.info(f"\tFound {len(pos_evts)} unsigned saturation events!")
+        elif len(pos_evts) > 0:
             logging.info(f"\tFound {len(pos_evts)} positive saturation events!")
         else:
             logging.info("\tNo positive saturation events found")
         if len(neg_evts) > 0:
             logging.info(f"\tFound {len(neg_evts)} negative saturation events!")
-        else:
+        elif signed:
             logging.info("\tNo negative saturation events found")
 
         # saturation events timeline
         fig_sat_time, ax_sat_time = plt.subplots(figsize=(15, 10))
         ax_sat_time.ticklabel_format(useOffset=False, style='plain', axis='x')
 
-        ax_sat_time.set_title(
-            f"Saturation events:\nPositive: {len(pos_evts)} -- Negative: {len(neg_evts)}"
-        )
+        if signed:
+            title = f"Saturation events:\nPositive: {len(pos_evts)} -- Negative: {len(neg_evts)}"
+        else:
+            title = f"Saturation periods (unsigned): {len(pos_evts)}"
+        ax_sat_time.set_title(title)
         # To avoid loading all timestamps in memory, we lazily load the timestamps one by one
         if len(pos_evts) > 0:
             pos_evt_times = []
             for evt in pos_evts:
                 segment_index = evt["segment_index"]
-                sample_index = evt["sample_index"]
-                t_start = recording.get_start_time(segment_index=segment_index)
+                sample_index = evt["start_sample_index"]
                 evt_time = recording.get_times(segment_index=segment_index, start_frame=sample_index, end_frame=sample_index+1)[0]
-                pos_evt_times.append(evt_time + t_start)
-            ax_sat_time.plot(pos_evt_times, np.ones_like(pos_evt_times), ls="", marker="|", markersize=20, color="r", label="positive")
+                pos_evt_times.append(evt_time)
+            if signed:
+                ax_sat_time.plot(pos_evt_times, np.ones_like(pos_evt_times), ls="", marker="|", markersize=20, color="r", label="positive")
+            else:
+                ax_sat_time.plot(pos_evt_times, np.zeros_like(pos_evt_times), ls="", marker="|", markersize=20, color="k", label="unsigned")
         if len(neg_evts) > 0:
             neg_evt_times = []
             for evt in neg_evts:
                 segment_index = evt["segment_index"]
-                sample_index = evt["sample_index"]
-                t_start = recording.get_start_time(segment_index=segment_index)
+                sample_index = evt["start_sample_index"]
                 evt_time = recording.get_times(segment_index=segment_index, start_frame=sample_index, end_frame=sample_index+1)[0]
-                neg_evt_times.append(evt_time + t_start)
+                neg_evt_times.append(evt_time)
             ax_sat_time.plot(neg_evt_times, -np.ones_like(neg_evt_times), ls="", marker="|", markersize=20, color="b", label="negative")
         ax_sat_time.legend()
         ax_sat_time.set_xlabel("Time (s)")
         ax_sat_time.set_ylabel("Sign")
-        ax_sat_time.set_yticks([-1, +1])
-        ax_sat_time.set_yticklabels(["-", "+"])
+        if signed:
+            ax_sat_time.set_yticks([-1, +1])
+            ax_sat_time.set_yticklabels(["-", "+"])
+        else:
+            ax_sat_time.set_yticks([0])
+            ax_sat_time.set_yticklabels(["unsigned"])
         ax_sat_time.set_ylim(-2, 2)
         ax_sat_time.spines[["top", "right"]].set_visible(False)
         ax_sat_time.get_xaxis().get_major_formatter().set_scientific(False)
@@ -830,7 +903,6 @@ def generate_event_qc(
                 "probe": recording_name_abbrv
             }
         )
-
         metrics.append(saturation_timeline_metric)
 
     if event_dict is not None:
@@ -1249,7 +1321,8 @@ def generate_firing_rate_qc(
     bin_duration_hist_s: float = 1,
 ) -> list[QCMetric]:
     """
-    Generate population firing rate metric: spike count histogram across time per segment.
+    Generate population firing rate metric: spike count histogram across time per segment,
+    normalized by bin duration and number of units (mean firing rate per unit, in Hz).
     """
     metrics = []
     recording_fig_folder = output_qc_path
@@ -1264,6 +1337,7 @@ def generate_firing_rate_qc(
         return metrics
 
     num_segments = sorting_analyzer.get_num_segments()
+    num_units = sorting_analyzer.get_num_units()
     fig_fr, axs_fr = _get_fig_axs(num_segments, 1, subplot_figsize=(5, 3))
     spike_vector = sorting_analyzer.sorting.to_spike_vector()
     if sorting_analyzer.has_recording():
@@ -1278,6 +1352,7 @@ def generate_firing_rate_qc(
 
         # Instead of loading all timestamps, we just offset by start time of the segment,
         # which is faster and uses less memory and good enough for the plot
+        t_start = 0.0
         if recording is not None:
             t_start = recording.get_start_time(segment_index=segment_index)
             spike_times = spike_times + t_start
@@ -1285,12 +1360,18 @@ def generate_firing_rate_qc(
         duration = sorting_analyzer.get_num_samples(segment_index=segment_index) / sorting_analyzer.sampling_frequency
         num_bins = int(np.ceil(duration / bin_duration_hist_s))
 
-        spike_times_hist, bin_edges = np.histogram(spike_times, bins=num_bins)
-        bin_centers = bin_edges[:-1] + bin_duration_hist_s / 2
-        axs_fr[segment_index, 0].plot(bin_centers, spike_times_hist)
-        axs_fr[segment_index, 0].set_title(f"Population firing rate")
+        # Equal-width bins spanning the whole segment, so that the bin width is known exactly
+        bin_edges = np.linspace(t_start, t_start + duration, num_bins + 1)
+        bin_width_s = duration / num_bins
+        spike_counts, _ = np.histogram(spike_times, bins=bin_edges)
+        # Normalize by bin width and number of units, so that the scale is comparable
+        # across recordings regardless of how many units were sorted
+        firing_rate_per_unit = spike_counts / (bin_width_s * max(num_units, 1))
+        bin_centers = bin_edges[:-1] + bin_width_s / 2
+        axs_fr[segment_index, 0].plot(bin_centers, firing_rate_per_unit)
+        axs_fr[segment_index, 0].set_title(f"Population firing rate ({num_units} units)")
         axs_fr[segment_index, 0].set_xlabel("Time (s)")
-        axs_fr[segment_index, 0].set_ylabel("Firing rate (Hz)")
+        axs_fr[segment_index, 0].set_ylabel("Mean firing rate per unit (Hz)")
         axs_fr[segment_index, 0].spines[["top", "right"]].set_visible(False)
         axs_fr[segment_index, 0].ticklabel_format(useOffset=False, style='plain', axis='x')
 
@@ -1309,9 +1390,10 @@ def generate_firing_rate_qc(
     }
     value = DropdownMetric(**value_with_options)
     firing_rate_metric_description = (
-        "This metric shows the population firing rate across the entire recording. Use this metric "
+        "This metric shows the population firing rate across the entire recording, normalized by the "
+        "number of sorted units (mean firing rate per unit). Use this metric "
         "to spot abnormal seizure-like activity or firing rate gaps, which could result from hardware "
-        "failures diring acquisition."
+        "failures during acquisition."
     )
     firing_rate_metric = QCMetric(
         name=f"Firing rate - {recording_name_abbrv}",
@@ -1335,10 +1417,15 @@ def generate_curation_qc(
     relative_to: Path | None = None,
     raw_recording: si.BaseRecording | None = None,
     curation_json_file: Path | None = None,
+    add_recording_path_to_link: bool = True,
+    unit_labels_file: Path | None = None,
 ) -> list[QCMetric]:
     """
     Generate automatic curation summary metric (Venn diagram + label counts + merge
     summary) and the manual sorting curation metric (link to AIND ephys GUI).
+
+    Unit labels are read from `unit_labels_file` (the curation step's CSV) if given, since in the
+    pipeline QC runs before the results collector adds them to the analyzer as sorting properties.
     """
     from matplotlib_venn import venn2, venn3
 
@@ -1360,10 +1447,14 @@ def generate_curation_qc(
         logging.info(f"\tNo sorting analyzer found for {recording_name}")
     else:
         sorting = sorting_analyzer.sorting
-        property_keys = sorting.get_property_keys()
-        default_qc = sorting.get_property("default_qc") if "default_qc" in property_keys else None
-        unitrefine_label = sorting.get_property("unitrefine_label") if "unitrefine_label" in property_keys else None
-        bombcell_label = sorting.get_property("bombcell_label") if "bombcell_label" in property_keys else None
+        if unit_labels_file is not None:
+            unit_labels_df = pd.read_csv(unit_labels_file, index_col=False)
+            labels = {key: unit_labels_df[key].to_numpy() for key in unit_labels_df.columns}
+        else:
+            labels = {key: sorting.get_property(key) for key in sorting.get_property_keys()}
+        default_qc = labels.get("default_qc")
+        unitrefine_label = labels.get("unitrefine_label")
+        bombcell_label = labels.get("bombcell_label")
 
         n_total = sorting_analyzer.get_num_units()
         unit_indices = np.arange(n_total)
@@ -1468,14 +1559,12 @@ def generate_curation_qc(
     logging.info("Generating SORTING CURATION metric")
     curation_link = "https://ephys.allenneuraldynamics.org/ephys_gui_app?analyzer_path={derived_asset_location}/postprocessed/"
     curation_link += f"{recording_name}.zarr"
-    if raw_recording is not None:
-        curation_link += "{raw_asset_location}/"
+    if raw_recording is not None and add_recording_path_to_link:
         # figure out whether ecephys_compressed or ecephys/ecephys_compressed #TODO
         recording_relative_path = get_recording_relative_path(raw_recording)
         if recording_relative_path is not None:
             curation_link += "&recording_path={raw_asset_location}/"
             curation_link += recording_relative_path
-
     curation_link_url = quote(curation_link)
 
     if curation_dict is not None:
@@ -1540,73 +1629,3 @@ saturation_thresholds_uv = {
     "NP1300": 0.6 / 500 * 1e6,  # Opto probe
 }
 
-
-def find_saturation_events(
-    recording: si.BaseRecording,
-    saturation_threshold_uv: float,
-    exclude_sweep_ms: float = 1,
-    radius_um: float = 200,
-    **job_kwargs,
-):
-    """
-    Find saturation events in a recording.
-
-    Parameters
-    ----------
-    recording : BaseRecording
-        The recording object.
-    saturation_threshold_uv : float
-        The saturation threshold in microvolts.
-    exclude_sweep_ms : float, default: 1
-        The time in milliseconds to exclude around the saturation event.
-    radius_um : float, default: 200
-        The radius in micrometers to consider for saturation events.
-    job_kwargs : dict
-        The job kwargs.
-
-    Returns
-    -------
-    positive_saturation_events : np.ndarray
-        The positive saturation events.
-    negative_saturation_events : np.ndarray
-        The negative saturation events.
-    """
-    # TODO: use preprocessing saturation
-    from spikeinterface.core.node_pipeline import run_node_pipeline
-    from spikeinterface.sortingcomponents.peak_detection.method_list import LocallyExclusivePeakDetector
-
-    channel_distance = si.get_channel_distances(recording)
-    neighbours_mask = channel_distance <= radius_um
-    num_channels = recording.get_num_channels()
-
-    # here we set absolute thresholds externally, since we know the saturation thresholds
-    saturation_both = LocallyExclusivePeakDetector(
-        recording, noise_levels=np.ones(num_channels), peak_sign="both", exclude_sweep_ms=exclude_sweep_ms
-    )
-    gain = recording.get_channel_gains()[0]
-    abs_thresholds = np.array([saturation_threshold_uv / gain] * num_channels)
-    saturation_both.abs_thresholds = abs_thresholds
-
-    job_name = f"finding saturation events"
-    squeeze_output = True
-    nodes = [saturation_both]
-
-    outs = run_node_pipeline(
-        recording,
-        nodes,
-        job_kwargs,
-        job_name=job_name,
-        squeeze_output=squeeze_output,
-    )
-
-    # only keep unique saturation events
-    # sample indices restart at each segment, so uniqueness is on the (segment, sample) pair
-    _, unique_indices = np.unique(
-        np.stack([outs["segment_index"], outs["sample_index"]]), axis=1, return_index=True
-    )
-    outs = outs[np.sort(unique_indices)]
-
-    positive_saturation_events = outs[outs["amplitude"] > 0]
-    negative_saturation_events = outs[outs["amplitude"] < 0]
-
-    return positive_saturation_events, negative_saturation_events

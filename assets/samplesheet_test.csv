@@ -1,2 +1,0 @@
-id,input,path,skip_streams,start,end
-ecephys_879440,aind,s3://aind-open-data/ecephys_879440_2026-08-17_15-10-44,ProbeE;ProbeF,0,600

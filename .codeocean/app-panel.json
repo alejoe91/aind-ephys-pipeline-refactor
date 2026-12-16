@@ -1,0 +1,1250 @@
+{
+	"version": 1,
+	"named_parameters": true,
+	"categories": [
+		{
+			"id": "input_output_options",
+			"name": "Input/output options",
+			"description": "The sample sheet. Results go to outputDir (nextflow.config).",
+			"fa_icon": "fas fa-terminal"
+		},
+		{
+			"id": "pipeline_options",
+			"name": "Pipeline options",
+			"description": "Spike sorter.",
+			"fa_icon": "fas fa-cogs"
+		},
+		{
+			"id": "global_job_kwargs",
+			"name": "Global job kwargs",
+			"description": "SpikeInterface job kwargs merged into every step's job kwargs (n_jobs is the task's CPUs).",
+			"fa_icon": "fas fa-microchip"
+		},
+		{
+			"id": "job_dispatch",
+			"name": "Job dispatch",
+			"description": "How the session's streams are split into jobs (aind-ephys-job-dispatch).",
+			"fa_icon": "fas fa-sitemap"
+		},
+		{
+			"id": "preprocessing",
+			"name": "Preprocessing",
+			"description": "Phase shift, filtering, bad channels, re-referencing, artifacts and motion, per job.",
+			"fa_icon": "fas fa-filter"
+		},
+		{
+			"id": "kilosort4",
+			"name": "Kilosort4 (used when sorter = kilosort4)",
+			"description": "Used only when --sorter kilosort4: the spike sorter's parameters and the pipeline's options for it.",
+			"fa_icon": "fas fa-sort-amount-down"
+		},
+		{
+			"id": "kilosort25",
+			"name": "Kilosort2.5 (used when sorter = kilosort25)",
+			"description": "Used only when --sorter kilosort25: the spike sorter's parameters and the pipeline's options for it.",
+			"fa_icon": "fas fa-sort-amount-down"
+		},
+		{
+			"id": "spykingcircus2",
+			"name": "SpykingCircus2 (used when sorter = spykingcircus2)",
+			"description": "Used only when --sorter spykingcircus2: the spike sorter's parameters and the pipeline's options for it.",
+			"fa_icon": "fas fa-sort-amount-down"
+		},
+		{
+			"id": "lupin",
+			"name": "Lupin (used when sorter = lupin)",
+			"description": "Used only when --sorter lupin: the spike sorter's parameters and the pipeline's options for it.",
+			"fa_icon": "fas fa-sort-amount-down"
+		},
+		{
+			"id": "dartsort",
+			"name": "DARTsort (used when sorter = dartsort)",
+			"description": "Used only when --sorter dartsort: the spike sorter's parameters and the pipeline's options for it.",
+			"fa_icon": "fas fa-sort-amount-down"
+		},
+		{
+			"id": "postprocessing",
+			"name": "Postprocessing",
+			"description": "Duplicate removal, sparsity and the SpikeInterface extensions and quality metrics.",
+			"fa_icon": "fas fa-chart-bar"
+		},
+		{
+			"id": "curation",
+			"name": "Curation",
+			"description": "Quality-metric thresholds, UnitRefine and Bombcell unit classification, SLAy merge suggestions.",
+			"fa_icon": "fas fa-check-double"
+		},
+		{
+			"id": "quality_control",
+			"name": "Quality control",
+			"description": "Quality control metrics per job.",
+			"fa_icon": "fas fa-check-double"
+		},
+		{
+			"id": "nwb",
+			"name": "NWB export",
+			"description": "NWB files: backend, LFP and raw data, stub tests.",
+			"fa_icon": "fas fa-file-export"
+		}
+	],
+	"parameters": [
+		{
+			"id": "86JMTypptj3gBf",
+			"category": "input_output_options",
+			"name": "Input",
+			"param_name": "input",
+			"description": "Sample sheet (CSV) with one row per session: id,input,path,skip_streams,start,end. input: aind (path = the session folder: s3:// is read in place, a local folder is staged), spikeglx / openephys (path = the session folder), nwb (path = the .nwb file). skip_streams: ';'-separated substrings of stream names not to process. start/end: seconds of every stream to work on (empty: whole recording). One row (session) per run for now.",
+			"type": "text",
+			"value_type": "string",
+			"required": true,
+			"pattern": "^\\S+\\.csv$",
+			"format": "file-path",
+			"mime_type": "text/csv",
+			"file_schema": "assets/schema_input.json"
+		},
+		{
+			"id": "vJu9395F1XpnJx",
+			"category": "pipeline_options",
+			"name": "Sorter",
+			"param_name": "sorter",
+			"description": "Spike sorter.",
+			"type": "list",
+			"value_type": "string",
+			"default_value": "kilosort4",
+			"extra_data": [
+				"kilosort25",
+				"kilosort4",
+				"spykingcircus2",
+				"lupin",
+				"dartsort"
+			]
+		},
+		{
+			"id": "1zsVm6JOuPXfTv",
+			"category": "global_job_kwargs",
+			"name": "Global Job Kwargs Chunk Duration",
+			"param_name": "global_job_kwargs_chunk_duration",
+			"description": "Chunk duration of parallel jobs (e.g. 1s).",
+			"type": "text",
+			"value_type": "string",
+			"default_value": "1s"
+		},
+		{
+			"id": "3zaRj3INRuAa1S",
+			"category": "global_job_kwargs",
+			"name": "Global Job Kwargs Progress Bar",
+			"param_name": "global_job_kwargs_progress_bar",
+			"description": "Show progress bars.",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "false"
+		},
+		{
+			"id": "D4axK0hg7PWW46",
+			"category": "global_job_kwargs",
+			"name": "Global Job Kwargs Mp Context",
+			"param_name": "global_job_kwargs_mp_context",
+			"description": "Multiprocessing start method of parallel jobs.",
+			"type": "list",
+			"value_type": "string",
+			"default_value": "forkserver",
+			"extra_data": [
+				"forkserver",
+				"spawn",
+				"fork"
+			]
+		},
+		{
+			"id": "0RE2TS2IkjAcL9",
+			"category": "job_dispatch",
+			"name": "Job Dispatch Split Segments",
+			"param_name": "job_dispatch_split_segments",
+			"description": "Whether to split recording segments for parallel processing.",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "true"
+		},
+		{
+			"id": "7v4qYUTDYxk2aS",
+			"category": "job_dispatch",
+			"name": "Job Dispatch Split Groups",
+			"param_name": "job_dispatch_split_groups",
+			"description": "Whether to split channel groups (shanks) for parallel processing.",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "true"
+		},
+		{
+			"id": "p08cSkjIdM4MWp",
+			"category": "job_dispatch",
+			"name": "Job Dispatch Timestamps Strategy",
+			"param_name": "job_dispatch_timestamps_strategy",
+			"description": "Faulty timestamps: skip the check, reset the timestamps of all streams of the session, or drop the recording.",
+			"type": "list",
+			"value_type": "string",
+			"default_value": "reset",
+			"extra_data": [
+				"skip",
+				"reset",
+				"drop"
+			]
+		},
+		{
+			"id": "db7SOf6vIgmQol",
+			"category": "job_dispatch",
+			"name": "Job Dispatch Min Recording Duration",
+			"param_name": "job_dispatch_min_recording_duration",
+			"description": "Recordings shorter than this (seconds) are not processed; -1 keeps every recording.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "-1"
+		},
+		{
+			"id": "Vje6XiEBRz3EVJ",
+			"category": "preprocessing",
+			"name": "Preprocessing Filter Type",
+			"param_name": "preprocessing_filter_type",
+			"description": "Type of frequency filter to apply.",
+			"type": "list",
+			"value_type": "string",
+			"default_value": "highpass",
+			"extra_data": [
+				"highpass",
+				"bandpass"
+			]
+		},
+		{
+			"id": "a34GiiEShY3Nti",
+			"category": "preprocessing",
+			"name": "Preprocessing Remove Out Channels",
+			"param_name": "preprocessing_remove_out_channels",
+			"description": "Whether to remove outside-brain channels.",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "true"
+		},
+		{
+			"id": "LB3ERBwhWcadJr",
+			"category": "preprocessing",
+			"name": "Preprocessing Remove Bad Channels",
+			"param_name": "preprocessing_remove_bad_channels",
+			"description": "Whether to remove detected bad channels.",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "true"
+		},
+		{
+			"id": "845dkQln6FGDa6",
+			"category": "preprocessing",
+			"name": "Preprocessing Min Preprocessing Duration",
+			"param_name": "preprocessing_min_preprocessing_duration",
+			"description": "Minimum recording duration in seconds required to run preprocessing.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "120",
+			"minimum": 0
+		},
+		{
+			"id": "F491AdDS3zOEmP",
+			"category": "preprocessing",
+			"name": "Preprocessing Max Bad Channel Fraction",
+			"param_name": "preprocessing_max_bad_channel_fraction",
+			"description": "Maximum fraction of bad channels allowed. If exceeded, the recording is skipped.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "0.5",
+			"minimum": 0,
+			"maximum": 1
+		},
+		{
+			"id": "jf0AlZx2EAt8dE",
+			"category": "preprocessing",
+			"name": "Preprocessing Denoising Strategy",
+			"param_name": "preprocessing_denoising_strategy",
+			"description": "Denoising strategy: common median reference (cmr) or highpass spatial filter (destripe).",
+			"type": "list",
+			"value_type": "string",
+			"default_value": "cmr",
+			"extra_data": [
+				"cmr",
+				"destripe"
+			]
+		},
+		{
+			"id": "u0U77E2gUIDNMX",
+			"category": "preprocessing",
+			"name": "Preprocessing Phase Shift Margin Ms",
+			"param_name": "preprocessing_phase_shift_margin_ms",
+			"description": "Margin in milliseconds for edge effects.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "100",
+			"minimum": 0
+		},
+		{
+			"id": "JrRH3FW6bDPn1j",
+			"category": "preprocessing",
+			"name": "Preprocessing Bad Channels Outside Channel Threshold",
+			"param_name": "preprocessing_bad_channels_outside_channel_threshold",
+			"description": "Threshold for outside-brain channel detection.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "-0.3"
+		},
+		{
+			"id": "nXJJVPrY1zqELC",
+			"category": "preprocessing",
+			"name": "Preprocessing Bad Channels Channel Filters",
+			"param_name": "preprocessing_bad_channels_channel_filters",
+			"description": "List of channel types to filter out. Comma-separated (noise, dead, out).",
+			"type": "text",
+			"value_type": "string",
+			"default_value": "noise,dead,out",
+			"pattern": "^\\s*(?:noise|dead|out)(?:\\s*,\\s*(?:noise|dead|out))*\\s*$"
+		},
+		{
+			"id": "x1EmyWSPmNjc14",
+			"category": "preprocessing",
+			"name": "Preprocessing Bad Channels Seed",
+			"param_name": "preprocessing_bad_channels_seed",
+			"description": "Random seed for reproducibility.",
+			"type": "text",
+			"value_type": "integer",
+			"default_value": "0"
+		},
+		{
+			"id": "bExhhoIfrVU5E0",
+			"category": "preprocessing",
+			"name": "Preprocessing Highpass Spatial Filter N Channel Taper",
+			"param_name": "preprocessing_highpass_spatial_filter_n_channel_taper",
+			"description": "Number of channels for tapering. If null, defaults to n_channel_pad.",
+			"type": "text",
+			"value_type": "integer"
+		},
+		{
+			"id": "iqvericCaneVpX",
+			"category": "preprocessing",
+			"name": "Preprocessing Highpass Spatial Filter Agc Window Length S",
+			"param_name": "preprocessing_highpass_spatial_filter_agc_window_length_s",
+			"description": "Window length in seconds for AGC.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "0.01",
+			"minimum": 0
+		},
+		{
+			"id": "8TasYVC7vb6fL7",
+			"category": "preprocessing",
+			"name": "Preprocessing Artifacts Recording To Detect",
+			"param_name": "preprocessing_artifacts_recording_to_detect",
+			"description": "Recording to use for artifact detection (pipeline[\u003cstep\u003e] refers to a step of the preprocessing pipeline).",
+			"type": "text",
+			"value_type": "string",
+			"default_value": "pipeline[raw]"
+		},
+		{
+			"id": "R7kSzWDmbRMCCL",
+			"category": "preprocessing",
+			"name": "Preprocessing Artifacts Method",
+			"param_name": "preprocessing_artifacts_method",
+			"description": "Method for artifact detection and removal (saturation is skipped when no saturation threshold is known).",
+			"type": "list",
+			"value_type": "string",
+			"default_value": "saturation",
+			"extra_data": [
+				"saturation",
+				"envelope"
+			]
+		},
+		{
+			"id": "GsS7mODyIugLih",
+			"category": "preprocessing",
+			"name": "Preprocessing Artifacts Mode",
+			"param_name": "preprocessing_artifacts_mode",
+			"description": "How detected artifact periods are removed.",
+			"type": "list",
+			"value_type": "string",
+			"default_value": "zeros",
+			"extra_data": [
+				"zeros",
+				"noise",
+				"apodization"
+			]
+		},
+		{
+			"id": "2Dj5JZtFTw06VP",
+			"category": "preprocessing",
+			"name": "Preprocessing Motion Compute",
+			"param_name": "preprocessing_motion_compute",
+			"description": "Whether to compute motion correction.",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "true"
+		},
+		{
+			"id": "nULj8gys7bLacf",
+			"category": "preprocessing",
+			"name": "Preprocessing Motion Apply",
+			"param_name": "preprocessing_motion_apply",
+			"description": "Whether to apply motion correction.",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "false"
+		},
+		{
+			"id": "dZX7UH8ryZW9Mq",
+			"category": "preprocessing",
+			"name": "Preprocessing Motion Preset",
+			"param_name": "preprocessing_motion_preset",
+			"description": "Motion correction preset algorithm.",
+			"type": "list",
+			"value_type": "string",
+			"default_value": "dredge_fast",
+			"extra_data": [
+				"dredge",
+				"dredge_fast",
+				"nonrigid_accurate",
+				"nonrigid_fast_and_accurate",
+				"rigid_fast",
+				"kilosort_like"
+			]
+		},
+		{
+			"id": "s6qZnDPVmaMZ11",
+			"category": "kilosort4",
+			"name": "Kilosort4 Skip Motion Correction",
+			"param_name": "kilosort4_skip_motion_correction",
+			"description": "Whether to skip the sorter's internal motion correction.",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "false"
+		},
+		{
+			"id": "nQIeCmMAQw26HA",
+			"category": "kilosort4",
+			"name": "Kilosort4 Min Drift Channels",
+			"param_name": "kilosort4_min_drift_channels",
+			"description": "Minimum number of channels required to enable drift correction.",
+			"type": "text",
+			"value_type": "integer",
+			"default_value": "64",
+			"minimum": 1
+		},
+		{
+			"id": "cIzkm7XdxGGQCo",
+			"category": "kilosort4",
+			"name": "Kilosort4 Raise If Fails",
+			"param_name": "kilosort4_raise_if_fails",
+			"description": "Fail the task when spike sorting fails. If false, the job is skipped (its sorted folder holds the sorter log and error.txt).",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "true"
+		},
+		{
+			"id": "xt7HYbUAed37KR",
+			"category": "kilosort4",
+			"name": "Kilosort4 Batch Size",
+			"param_name": "kilosort4_batch_size",
+			"description": "Batch size in samples.",
+			"type": "text",
+			"value_type": "integer",
+			"default_value": "60000",
+			"minimum": 1
+		},
+		{
+			"id": "Fn1wlFhBjRLRnu",
+			"category": "kilosort4",
+			"name": "Kilosort4 Nblocks",
+			"param_name": "kilosort4_nblocks",
+			"description": "Number of non-rigid blocks for drift correction. 0 disables drift correction.",
+			"type": "text",
+			"value_type": "integer",
+			"default_value": "5",
+			"minimum": 0
+		},
+		{
+			"id": "889ub2E0cKqUdy",
+			"category": "kilosort4",
+			"name": "Kilosort4 Th Universal",
+			"param_name": "kilosort4_Th_universal",
+			"description": "Spike detection threshold (universal templates).",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "9"
+		},
+		{
+			"id": "tHKDHViu5BLA7A",
+			"category": "kilosort4",
+			"name": "Kilosort4 Th Learned",
+			"param_name": "kilosort4_Th_learned",
+			"description": "Spike detection threshold (learned templates).",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "8"
+		},
+		{
+			"id": "VvWUNQi6dl5jkH",
+			"category": "kilosort4",
+			"name": "Kilosort4 Artifact Threshold",
+			"param_name": "kilosort4_artifact_threshold",
+			"description": "Threshold for artifact removal. If null, no artifact removal.",
+			"type": "text",
+			"value_type": "number"
+		},
+		{
+			"id": "fCBP0jQ9GwFWc6",
+			"category": "kilosort4",
+			"name": "Kilosort4 Max Channel Distance",
+			"param_name": "kilosort4_max_channel_distance",
+			"description": "Maximum channel distance. If null, no limit.",
+			"type": "text",
+			"value_type": "number"
+		},
+		{
+			"id": "ClzhfZPFlFoe5b",
+			"category": "kilosort4",
+			"name": "Kilosort4 Clear Cache",
+			"param_name": "kilosort4_clear_cache",
+			"description": "Whether to clear GPU cache.",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "false"
+		},
+		{
+			"id": "uUCnRPIpPt8P6X",
+			"category": "kilosort4",
+			"name": "Kilosort4 Use Binary File",
+			"param_name": "kilosort4_use_binary_file",
+			"description": "Whether to use a binary file. If null, auto-determined.",
+			"type": "list",
+			"value_type": "boolean"
+		},
+		{
+			"id": "7MukFjVTuy3M8R",
+			"category": "kilosort25",
+			"name": "Kilosort25 Skip Motion Correction",
+			"param_name": "kilosort25_skip_motion_correction",
+			"description": "Whether to skip the sorter's internal motion correction.",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "false"
+		},
+		{
+			"id": "3tVVYFZWAq1LgC",
+			"category": "kilosort25",
+			"name": "Kilosort25 Min Drift Channels",
+			"param_name": "kilosort25_min_drift_channels",
+			"description": "Minimum number of channels required to enable drift correction.",
+			"type": "text",
+			"value_type": "integer",
+			"default_value": "64",
+			"minimum": 1
+		},
+		{
+			"id": "oErY5Srhb0lGs1",
+			"category": "kilosort25",
+			"name": "Kilosort25 Raise If Fails",
+			"param_name": "kilosort25_raise_if_fails",
+			"description": "Fail the task when spike sorting fails. If false, the job is skipped (its sorted folder holds the sorter log and error.txt).",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "true"
+		},
+		{
+			"id": "Hs1z94yEWHPyYu",
+			"category": "kilosort25",
+			"name": "Kilosort25 Detect Threshold",
+			"param_name": "kilosort25_detect_threshold",
+			"description": "Spike detection threshold.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "6"
+		},
+		{
+			"id": "ztu8Bapt267HLG",
+			"category": "kilosort25",
+			"name": "Kilosort25 Projection Threshold",
+			"param_name": "kilosort25_projection_threshold",
+			"description": "Projection thresholds [initial, final]. Comma-separated (numbers).",
+			"type": "text",
+			"value_type": "string",
+			"default_value": "10,4",
+			"pattern": "^\\s*-?[0-9]+(?:\\.[0-9]+)?(?:\\s*,\\s*-?[0-9]+(?:\\.[0-9]+)?)*\\s*$"
+		},
+		{
+			"id": "TlLRvosGVveqyC",
+			"category": "kilosort25",
+			"name": "Kilosort25 Minfr",
+			"param_name": "kilosort25_minFR",
+			"description": "Minimum firing rate for a unit.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "0.1",
+			"minimum": 0
+		},
+		{
+			"id": "7z8q0wsivrjP3x",
+			"category": "spykingcircus2",
+			"name": "Spykingcircus2 Skip Motion Correction",
+			"param_name": "spykingcircus2_skip_motion_correction",
+			"description": "Whether to skip the sorter's internal motion correction.",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "false"
+		},
+		{
+			"id": "oXADG0LuEGFIZO",
+			"category": "spykingcircus2",
+			"name": "Spykingcircus2 Min Drift Channels",
+			"param_name": "spykingcircus2_min_drift_channels",
+			"description": "Minimum number of channels required to enable drift correction.",
+			"type": "text",
+			"value_type": "integer",
+			"default_value": "64",
+			"minimum": 1
+		},
+		{
+			"id": "0pE0mBTdrz7Eoi",
+			"category": "spykingcircus2",
+			"name": "Spykingcircus2 Raise If Fails",
+			"param_name": "spykingcircus2_raise_if_fails",
+			"description": "Fail the task when spike sorting fails. If false, the job is skipped (its sorted folder holds the sorter log and error.txt).",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "true"
+		},
+		{
+			"id": "h2DjOTyRqJ8EF0",
+			"category": "spykingcircus2",
+			"name": "Spykingcircus2 General Radius Um",
+			"param_name": "spykingcircus2_general_radius_um",
+			"description": "Radius in micrometers.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "100",
+			"minimum": 0
+		},
+		{
+			"id": "DqFrqi5Z81ApHH",
+			"category": "spykingcircus2",
+			"name": "Spykingcircus2 Detection Method Kwargs Detect Threshold",
+			"param_name": "spykingcircus2_detection_method_kwargs_detect_threshold",
+			"description": "Detection threshold.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "5"
+		},
+		{
+			"id": "xtFewAyYanrzj9",
+			"category": "spykingcircus2",
+			"name": "Spykingcircus2 Apply Preprocessing",
+			"param_name": "spykingcircus2_apply_preprocessing",
+			"description": "Whether to apply internal preprocessing.",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "false"
+		},
+		{
+			"id": "shOSmwcO7RELpa",
+			"category": "spykingcircus2",
+			"name": "Spykingcircus2 Cache Preprocessing Mode",
+			"param_name": "spykingcircus2_cache_preprocessing_mode",
+			"description": "Caching mode.",
+			"type": "list",
+			"value_type": "string",
+			"default_value": "no-cache",
+			"extra_data": [
+				"memory",
+				"folder",
+				"no-cache"
+			]
+		},
+		{
+			"id": "CWMgh5x05Xm32j",
+			"category": "lupin",
+			"name": "Lupin Skip Motion Correction",
+			"param_name": "lupin_skip_motion_correction",
+			"description": "Whether to skip the sorter's internal motion correction.",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "false"
+		},
+		{
+			"id": "bnh3Hz1GLPLdzR",
+			"category": "lupin",
+			"name": "Lupin Min Drift Channels",
+			"param_name": "lupin_min_drift_channels",
+			"description": "Minimum number of channels required to enable drift correction.",
+			"type": "text",
+			"value_type": "integer",
+			"default_value": "64",
+			"minimum": 1
+		},
+		{
+			"id": "ObJnGU9EvvCSj8",
+			"category": "lupin",
+			"name": "Lupin Raise If Fails",
+			"param_name": "lupin_raise_if_fails",
+			"description": "Fail the task when spike sorting fails. If false, the job is skipped (its sorted folder holds the sorter log and error.txt).",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "true"
+		},
+		{
+			"id": "QakiUT5JFCj5UR",
+			"category": "lupin",
+			"name": "Lupin Apply Motion Correction",
+			"param_name": "lupin_apply_motion_correction",
+			"description": "Whether to apply motion correction.",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "true"
+		},
+		{
+			"id": "7e46uHNxkaeHbZ",
+			"category": "lupin",
+			"name": "Lupin Cache Preprocessing Mode",
+			"param_name": "lupin_cache_preprocessing_mode",
+			"description": "Caching mode for preprocessing.",
+			"type": "list",
+			"value_type": "string",
+			"default_value": "no-cache",
+			"extra_data": [
+				"memory",
+				"folder",
+				"no-cache"
+			]
+		},
+		{
+			"id": "1sulXrXQiDX6jt",
+			"category": "lupin",
+			"name": "Lupin Detect Threshold",
+			"param_name": "lupin_detect_threshold",
+			"description": "Spike detection threshold.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "5",
+			"minimum": 0
+		},
+		{
+			"id": "2805n4ApieawBx",
+			"category": "lupin",
+			"name": "Lupin Template Sparsify Threshold",
+			"param_name": "lupin_template_sparsify_threshold",
+			"description": "Threshold for template sparsification.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "1.5",
+			"minimum": 0
+		},
+		{
+			"id": "rv5SUmBDigZ4fb",
+			"category": "lupin",
+			"name": "Lupin Template Matching Engine",
+			"param_name": "lupin_template_matching_engine",
+			"description": "Template matching engine.",
+			"type": "text",
+			"value_type": "string",
+			"default_value": "circus-omp"
+		},
+		{
+			"id": "fxfgheBgSoxx7v",
+			"category": "dartsort",
+			"name": "Dartsort Skip Motion Correction",
+			"param_name": "dartsort_skip_motion_correction",
+			"description": "Whether to skip the sorter's internal motion correction.",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "false"
+		},
+		{
+			"id": "cYlvuStHEBHeBN",
+			"category": "dartsort",
+			"name": "Dartsort Min Drift Channels",
+			"param_name": "dartsort_min_drift_channels",
+			"description": "Minimum number of channels required to enable drift correction.",
+			"type": "text",
+			"value_type": "integer",
+			"default_value": "64",
+			"minimum": 1
+		},
+		{
+			"id": "815PCDRO1Mbu62",
+			"category": "dartsort",
+			"name": "Dartsort Raise If Fails",
+			"param_name": "dartsort_raise_if_fails",
+			"description": "Fail the task when spike sorting fails. If false, the job is skipped (its sorted folder holds the sorter log and error.txt).",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "true"
+		},
+		{
+			"id": "wf8R5NnktPeTSs",
+			"category": "dartsort",
+			"name": "Dartsort Use Preprocessing Motion",
+			"param_name": "dartsort_use_preprocessing_motion",
+			"description": "Pass the motion estimated in preprocessing to DARTsort (si_motion), undoing the motion interpolation if it was applied.",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "true"
+		},
+		{
+			"id": "OCncFVjrtcIVpo",
+			"category": "dartsort",
+			"name": "Dartsort Preprocessing",
+			"param_name": "dartsort_preprocessing",
+			"description": "Preprocessing applied by DARTsort (e.g. \"standardize\").",
+			"type": "text",
+			"value_type": "string",
+			"default_value": "standardize"
+		},
+		{
+			"id": "q0JNaZovqKF7PO",
+			"category": "dartsort",
+			"name": "Dartsort Work In Tmpdir",
+			"param_name": "dartsort_work_in_tmpdir",
+			"description": "Whether to work in a temporary directory.",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "true"
+		},
+		{
+			"id": "WrVov8sydwSCT1",
+			"category": "dartsort",
+			"name": "Dartsort Copy Recording To Tmpdir",
+			"param_name": "dartsort_copy_recording_to_tmpdir",
+			"description": "Whether to copy the recording to the temporary directory (e.g. \"no\").",
+			"type": "text",
+			"value_type": "string",
+			"default_value": "no"
+		},
+		{
+			"id": "TEEUeOhkhZmQbR",
+			"category": "dartsort",
+			"name": "Dartsort Tmpdir Parent",
+			"param_name": "dartsort_tmpdir_parent",
+			"description": "Parent directory for temporary files.",
+			"type": "text",
+			"value_type": "string",
+			"default_value": "scratch"
+		},
+		{
+			"id": "arDfrNEuQB3W8w",
+			"category": "dartsort",
+			"name": "Dartsort Voltage Threshold",
+			"param_name": "dartsort_voltage_threshold",
+			"description": "Detection threshold for subtraction.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "3"
+		},
+		{
+			"id": "duv0bx7wsJmCia",
+			"category": "postprocessing",
+			"name": "Postprocessing Extensions",
+			"param_name": "postprocessing_extensions",
+			"description": "Extensions to compute; their parameters are below. random_spikes is required (templates, spike_amplitudes, amplitude_scalings and valid_unit_periods are always computed). Comma-separated (random_spikes, noise_levels, waveforms, template_similarity, correlograms, isi_histograms, unit_locations, spike_locations, template_metrics, principal_components, quality_metrics).",
+			"type": "text",
+			"value_type": "string",
+			"default_value": "random_spikes,noise_levels,waveforms,template_similarity,correlograms,isi_histograms,unit_locations,spike_locations,template_metrics,principal_components,quality_metrics",
+			"pattern": "^(?=.*\\brandom_spikes\\b)\\s*(?:random_spikes|noise_levels|waveforms|template_similarity|correlograms|isi_histograms|unit_locations|spike_locations|template_metrics|principal_components|quality_metrics)(?:\\s*,\\s*(?:random_spikes|noise_levels|waveforms|template_similarity|correlograms|isi_histograms|unit_locations|spike_locations|template_metrics|principal_components|quality_metrics))*\\s*$"
+		},
+		{
+			"id": "3GYnCbPeQq9JlH",
+			"category": "postprocessing",
+			"name": "Postprocessing Use Motion Corrected",
+			"param_name": "postprocessing_use_motion_corrected",
+			"description": "Whether to use the motion-corrected recording for postprocessing.",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "false"
+		},
+		{
+			"id": "4K9IRKLYYNeBEM",
+			"category": "postprocessing",
+			"name": "Postprocessing Sparsity Method",
+			"param_name": "postprocessing_sparsity_method",
+			"description": "Method used to compute channel sparsity.",
+			"type": "list",
+			"value_type": "string",
+			"default_value": "radius",
+			"extra_data": [
+				"radius",
+				"best_channels",
+				"by_property",
+				"snr",
+				"ptp",
+				"energy",
+				"threshold"
+			]
+		},
+		{
+			"id": "WKsokCODC9P8ck",
+			"category": "postprocessing",
+			"name": "Postprocessing Sparsity Radius Um",
+			"param_name": "postprocessing_sparsity_radius_um",
+			"description": "Radius in micrometers for sparsity computation (used when method is 'radius').",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "100",
+			"minimum": 0
+		},
+		{
+			"id": "LJsg37HagsYdkV",
+			"category": "postprocessing",
+			"name": "Postprocessing Duplicate Threshold",
+			"param_name": "postprocessing_duplicate_threshold",
+			"description": "Agreement threshold for removing duplicate units.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "0.9",
+			"minimum": 0,
+			"maximum": 1
+		},
+		{
+			"id": "O1CRcTQIJHcMGH",
+			"category": "postprocessing",
+			"name": "Postprocessing Return In Uv",
+			"param_name": "postprocessing_return_in_uV",
+			"description": "Whether to return traces scaled in microvolts.",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "true"
+		},
+		{
+			"id": "NITRawudCHtW9x",
+			"category": "postprocessing",
+			"name": "Postprocessing Noise Levels Chunk Size",
+			"param_name": "postprocessing_noise_levels_chunk_size",
+			"description": "Size of each chunk in samples.",
+			"type": "text",
+			"value_type": "integer",
+			"default_value": "10000",
+			"minimum": 1
+		},
+		{
+			"id": "MHcsXtEAopuo9O",
+			"category": "postprocessing",
+			"name": "Postprocessing Waveforms Ms Before",
+			"param_name": "postprocessing_waveforms_ms_before",
+			"description": "Time in milliseconds to extract before spike peak.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "2",
+			"minimum": 0
+		},
+		{
+			"id": "MRHj82jk3zfCU8",
+			"category": "postprocessing",
+			"name": "Postprocessing Waveforms Ms After",
+			"param_name": "postprocessing_waveforms_ms_after",
+			"description": "Time in milliseconds to extract after spike peak.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "3",
+			"minimum": 0
+		},
+		{
+			"id": "EUCIiJLyT3vYIg",
+			"category": "postprocessing",
+			"name": "Postprocessing Template Similarity Method",
+			"param_name": "postprocessing_template_similarity_method",
+			"description": "Method used to compute template similarity.",
+			"type": "text",
+			"value_type": "string",
+			"default_value": "l1"
+		},
+		{
+			"id": "owxzrKev8ByvNx",
+			"category": "postprocessing",
+			"name": "Postprocessing Isi Histograms Window Ms",
+			"param_name": "postprocessing_isi_histograms_window_ms",
+			"description": "Window size in milliseconds.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "100",
+			"minimum": 0
+		},
+		{
+			"id": "U8woDcahPAbhtC",
+			"category": "postprocessing",
+			"name": "Postprocessing Isi Histograms Bin Ms",
+			"param_name": "postprocessing_isi_histograms_bin_ms",
+			"description": "Bin size in milliseconds.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "5",
+			"minimum": 0
+		},
+		{
+			"id": "g4c3WrpuOQddIN",
+			"category": "postprocessing",
+			"name": "Postprocessing Spike Locations Method",
+			"param_name": "postprocessing_spike_locations_method",
+			"description": "Method for estimating spike locations.",
+			"type": "text",
+			"value_type": "string",
+			"default_value": "grid_convolution"
+		},
+		{
+			"id": "jfGVtiQyfBX8KP",
+			"category": "postprocessing",
+			"name": "Postprocessing Template Metrics Include Multi Channel Metrics",
+			"param_name": "postprocessing_template_metrics_include_multi_channel_metrics",
+			"description": "Whether to include multi-channel template metrics.",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "true"
+		},
+		{
+			"id": "wEUdadjuZtsNn8",
+			"category": "postprocessing",
+			"name": "Postprocessing Qm Metric Names",
+			"param_name": "postprocessing_qm_metric_names",
+			"description": "List of quality metric names to compute. Comma-separated (num_spikes, firing_rate, presence_ratio, snr, isi_violation, rp_violation, sliding_rp_violation, amplitude_cutoff, amplitude_median, amplitude_cv, synchrony, firing_range, drift, sd_ratio, noise_cutoff, mahalanobis, l_ratio, d_prime, nearest_neighbor, silhouette, nn_isolation, nn_noise_overlap).",
+			"type": "text",
+			"value_type": "string",
+			"default_value": "num_spikes,firing_rate,presence_ratio,snr,isi_violation,rp_violation,sliding_rp_violation,amplitude_cutoff,amplitude_median,amplitude_cv,noise_cutoff,synchrony,firing_range,drift,sd_ratio,mahalanobis,d_prime,nearest_neighbor,silhouette",
+			"pattern": "^\\s*(?:num_spikes|firing_rate|presence_ratio|snr|isi_violation|rp_violation|sliding_rp_violation|amplitude_cutoff|amplitude_median|amplitude_cv|synchrony|firing_range|drift|sd_ratio|noise_cutoff|mahalanobis|l_ratio|d_prime|nearest_neighbor|silhouette|nn_isolation|nn_noise_overlap)(?:\\s*,\\s*(?:num_spikes|firing_rate|presence_ratio|snr|isi_violation|rp_violation|sliding_rp_violation|amplitude_cutoff|amplitude_median|amplitude_cv|synchrony|firing_range|drift|sd_ratio|noise_cutoff|mahalanobis|l_ratio|d_prime|nearest_neighbor|silhouette|nn_isolation|nn_noise_overlap))*\\s*$"
+		},
+		{
+			"id": "ataHZRbZFr9vrP",
+			"category": "postprocessing",
+			"name": "Postprocessing Qm Silhouette Method",
+			"param_name": "postprocessing_qm_silhouette_method",
+			"description": "Silhouette scoring methods to compute. Comma-separated (simplified, full, battery).",
+			"type": "text",
+			"value_type": "string",
+			"default_value": "simplified",
+			"pattern": "^\\s*(?:simplified|full|battery)(?:\\s*,\\s*(?:simplified|full|battery))*\\s*$"
+		},
+		{
+			"id": "64yat4ENY2wXJL",
+			"category": "curation",
+			"name": "Curation Qc Thresholds Rp Contamination Less",
+			"param_name": "curation_qc_thresholds_rp_contamination_less",
+			"description": "rp_contamination: less bound",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "0.5"
+		},
+		{
+			"id": "g1ClJgYjrkmmpZ",
+			"category": "curation",
+			"name": "Curation Qc Thresholds Presence Ratio Greater",
+			"param_name": "curation_qc_thresholds_presence_ratio_greater",
+			"description": "presence_ratio: greater bound",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "0.8"
+		},
+		{
+			"id": "Fc9zynOyHDYL2r",
+			"category": "curation",
+			"name": "Curation Qc Thresholds Amplitude Cutoff Less",
+			"param_name": "curation_qc_thresholds_amplitude_cutoff_less",
+			"description": "amplitude_cutoff: less bound",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "0.1"
+		},
+		{
+			"id": "CcSwfRYWpm5Dus",
+			"category": "curation",
+			"name": "Curation Unitrefine Noise Neural Classifier",
+			"param_name": "curation_unitrefine_noise_neural_classifier",
+			"description": "Hugging Face model path for classifying units as noise vs neural.",
+			"type": "text",
+			"value_type": "string",
+			"default_value": "SpikeInterface/UnitRefine_noise_neural_classifier"
+		},
+		{
+			"id": "NxAAfQvqTY2w8s",
+			"category": "curation",
+			"name": "Curation Unitrefine Sua Mua Classifier",
+			"param_name": "curation_unitrefine_sua_mua_classifier",
+			"description": "Hugging Face model path for classifying neural units as single-unit (SUA) vs multi-unit (MUA).",
+			"type": "text",
+			"value_type": "string",
+			"default_value": "SpikeInterface/UnitRefine_sua_mua_classifier"
+		},
+		{
+			"id": "eFt2UEdXwu7Yvg",
+			"category": "curation",
+			"name": "Curation Noise Strategy",
+			"param_name": "curation_noise_strategy",
+			"description": "Strategy for labeling noise units: bombcell, unitrefine, or both combined.",
+			"type": "list",
+			"value_type": "string",
+			"default_value": "bombcell+unitrefine",
+			"extra_data": [
+				"bombcell",
+				"unitrefine",
+				"bombcell+unitrefine"
+			]
+		},
+		{
+			"id": "RVUpAo1gOxlhev",
+			"category": "curation",
+			"name": "Curation Slay Template Similarity Templates Diff",
+			"param_name": "curation_slay_template_similarity_templates_diff",
+			"description": "Maximum template difference for merge candidates.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "0.35",
+			"minimum": 0,
+			"maximum": 1
+		},
+		{
+			"id": "MjHlkJwodbkAVH",
+			"category": "curation",
+			"name": "Curation Slay Slay Slay Threshold",
+			"param_name": "curation_slay_slay_slay_threshold",
+			"description": "SLAY score threshold for merge suggestions.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "0.4",
+			"minimum": 0,
+			"maximum": 1
+		},
+		{
+			"id": "g0cbFGq1Gkf4kz",
+			"category": "quality_control",
+			"name": "Quality Control Compute Event Metrics",
+			"param_name": "quality_control_compute_event_metrics",
+			"description": "Whether to compute the event metrics (saturation and HARP behavior events).",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "true"
+		},
+		{
+			"id": "PYw01vCfyLkVKL",
+			"category": "quality_control",
+			"name": "Quality Control Min Duration Allow Failed",
+			"param_name": "quality_control_min_duration_allow_failed",
+			"description": "Recordings shorter than this (in seconds) are allowed to fail their tagged metrics.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "300",
+			"minimum": 0
+		},
+		{
+			"id": "yvNRSL1mc7FKkR",
+			"category": "nwb",
+			"name": "Nwb Ecephys Backend",
+			"param_name": "nwb_ecephys_backend",
+			"description": "Backend to use for NWB file writing.",
+			"type": "list",
+			"value_type": "string",
+			"default_value": "zarr",
+			"extra_data": [
+				"zarr",
+				"hdf5"
+			]
+		},
+		{
+			"id": "F6xpP4rYdGXtWJ",
+			"category": "nwb",
+			"name": "Nwb Ecephys Stub",
+			"param_name": "nwb_ecephys_stub",
+			"description": "Whether to create a stub NWB file (truncated, for testing).",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "false"
+		},
+		{
+			"id": "ju9cNktK7sLp7c",
+			"category": "nwb",
+			"name": "Nwb Ecephys Stub Seconds",
+			"param_name": "nwb_ecephys_stub_seconds",
+			"description": "Duration in seconds for the stub NWB file.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "10",
+			"minimum": 0
+		},
+		{
+			"id": "S5rkjrPfMqPi4u",
+			"category": "nwb",
+			"name": "Nwb Ecephys Write Lfp",
+			"param_name": "nwb_ecephys_write_lfp",
+			"description": "Whether to write LFP electrical series.",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "true"
+		},
+		{
+			"id": "POAHv7t3lEGBRJ",
+			"category": "nwb",
+			"name": "Nwb Ecephys Write Raw",
+			"param_name": "nwb_ecephys_write_raw",
+			"description": "Whether to write RAW electrical series.",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "false"
+		},
+		{
+			"id": "qrWmqxsaRpCwRc",
+			"category": "nwb",
+			"name": "Nwb Ecephys Lfp Temporal Factor",
+			"param_name": "nwb_ecephys_lfp_temporal_factor",
+			"description": "Temporal subsampling factor for LFP.",
+			"type": "text",
+			"value_type": "integer",
+			"default_value": "2",
+			"minimum": 1
+		},
+		{
+			"id": "lGMCPxzgopmK2j",
+			"category": "nwb",
+			"name": "Nwb Ecephys Lfp Spatial Factor",
+			"param_name": "nwb_ecephys_lfp_spatial_factor",
+			"description": "Spatial subsampling factor for LFP.",
+			"type": "text",
+			"value_type": "integer",
+			"default_value": "4",
+			"minimum": 1
+		},
+		{
+			"id": "xFHff8IcOVk3OG",
+			"category": "nwb",
+			"name": "Nwb Ecephys Lfp Highpass Freq Min",
+			"param_name": "nwb_ecephys_lfp_highpass_freq_min",
+			"description": "LFP highpass filter minimum frequency in Hz.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "0.1",
+			"minimum": 0
+		},
+		{
+			"id": "9ZOjiEBPzKL6rX",
+			"category": "nwb",
+			"name": "Nwb Ecephys Surface Channel Agar Probes Indices",
+			"param_name": "nwb_ecephys_surface_channel_agar_probes_indices",
+			"description": "Comma-separated indices of probes with surface channel in agar.",
+			"type": "text",
+			"value_type": "string"
+		},
+		{
+			"id": "7mWIKLl8L5dGGH",
+			"category": "nwb",
+			"name": "Nwb Units Stub",
+			"param_name": "nwb_units_stub",
+			"description": "Whether to create a stub NWB file (truncated, for testing).",
+			"type": "list",
+			"value_type": "boolean",
+			"default_value": "false"
+		},
+		{
+			"id": "4p93AbdBws20WH",
+			"category": "nwb",
+			"name": "Nwb Units Stub Units",
+			"param_name": "nwb_units_stub_units",
+			"description": "Number of units for the stub NWB file.",
+			"type": "text",
+			"value_type": "number",
+			"default_value": "10",
+			"minimum": 0
+		}
+	]
+}

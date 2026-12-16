@@ -36,8 +36,13 @@ workflow AIND_EPHYS {
     if( samplesheet.size() != 1 ) {
         error "The sample sheet must have exactly one row (one session per run), found ${samplesheet.size()}"
     }
-    def (row, input_type, input_path, skip_streams, start, end) = samplesheet[0]
+    def (row, input_type, input_path, skip_streams_field, start_field, end_field) = samplesheet[0]
     def session = input_path.toString().replaceAll('/+$', '')
+    // an empty optional field comes as [] (nf-schema)
+    def skip_streams = skip_streams_field ?: null
+    def start = start_field == [] ? null : start_field
+    def end = end_field == [] ? null : end_field
+
     if( start != null && end != null && start >= end ) {
         error "start must be before end: ${row.id}"
     }
@@ -71,7 +76,7 @@ workflow AIND_EPHYS {
 
     // Job dispatch (one task per session): its streams, split per recording segment and shank (job_<recording>.json)
     EPHYS_JOB_DISPATCH (
-        channel.of( [ row, input_type, streaming ? session : null, skip_streams ?: null, start, end ] ),
+        channel.of( [ row, input_type, streaming ? session : null, skip_streams, start, end ] ),
         ch_data,
         ch_session
     )

@@ -80,10 +80,13 @@ workflow AIND_EPHYS {
         ch_session
     )
     // one item per job, so every following step runs per shank. meta: id (the recording, which names every output),
-    // row (the sample sheet row), segment and shank (null when not split) and row_jobs (the row's number of jobs)
+    // row (the sample sheet row), stream, segment and shank (null when not split), row_jobs and stream_jobs (the row's
+    // and the stream's number of jobs)
     def ch_jobs = EPHYS_JOB_DISPATCH.out.jobs.flatMap { meta, jobs ->
         def row_jobs = [jobs].flatten()
-        row_jobs.collect { job -> [ jobMeta( meta, job, row_jobs.size() ), job ] }
+        def metas = row_jobs.collect { job -> jobMeta( meta, job, row_jobs.size() ) }
+        def stream_jobs = metas.countBy { m -> m.stream }
+        [ metas, row_jobs ].transpose().collect { m, job -> [ m + [ stream_jobs: stream_jobs[m.stream] ], job ] }
     }
 
     // Preprocessing (one task per job): its outputs are the job's own, keyed by the job's meta
@@ -171,16 +174,16 @@ workflow AIND_EPHYS {
         EPHYS_QUALITYCONTROL.out.figures.collect()
     )
 
-    // NWB: the LFP per row in parallel (alongside sorting), one NWB file per block/segment, then the units added from
-    // each job's analyzer (read in place) and curation labels
+    // NWB: the LFP per stream in parallel (alongside sorting), one NWB file per block/segment, then the units added
+    // from each job's analyzer (read in place) and curation labels
     def ch_lfp = channel.value([])
     if( params.nwb_ecephys_write_lfp ) {
-        // the row's jobs, gathered as soon as all of them are planned
+        // a stream's jobs (its segments and shanks), gathered as soon as job dispatch has planned them
         NWB_LFP (
             ch_jobs
-                .map { meta, job -> [ groupKey( meta.row, meta.row_jobs ), job ] }
+                .map { meta, job -> [ groupKey( meta.stream, meta.stream_jobs ), job ] }
                 .groupTuple()
-                .map { row_id, jobs -> [ [ id: row_id.toString() ], jobs.sort { f -> f.name } ] },
+                .map { stream, jobs -> [ [ id: stream.toString() ], jobs.sort { f -> f.name } ] },
             ch_data
         )
         ch_lfp = NWB_LFP.out.lfp.flatMap { _meta, zarrs -> [zarrs].flatten() }.map { zarr -> zarr.toUriString() }.collect()
@@ -237,5 +240,6 @@ def jobMeta(row, job, int row_jobs) {
     def parts = recording.tokenize('_')
     def shank = parts.last().startsWith('group') ? parts.last().substring(5) : null
     def segment = parts.findAll { part -> part.startsWith('recording') }.last().substring(9)
-    return [ id: recording, row: row.id, segment: segment ?: null, shank: shank, row_jobs: row_jobs ]
+    def stream = recording.replaceFirst(~'_recording\\d*(_group\\d+)?$', '')
+    return [ id: recording, row: row.id, stream: stream, segment: segment ?: null, shank: shank, row_jobs: row_jobs ]
 }

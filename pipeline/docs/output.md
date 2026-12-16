@@ -132,7 +132,8 @@ session read in place on S3, of which only the metadata files are staged). Recor
 
 ### NWB export
 
-- `NWB_LFP` ([aind-ecephys-nwb](https://github.com/AllenNeuralDynamics/aind-ecephys-nwb)) computes the session's LFP
+- `NWB_LFP` ([aind-ecephys-nwb](https://github.com/AllenNeuralDynamics/aind-ecephys-nwb)) computes the LFP of each
+  stream (one task per stream)
   as soon as job dispatch is done, in parallel with the per-job steps (when `nwb_ecephys_write_lfp` is on, the
   default).
 - `NWB_ECEPHYS` writes session and subject information, the ecephys metadata, the LFP and, optionally, raw data

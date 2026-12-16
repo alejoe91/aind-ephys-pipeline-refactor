@@ -14,6 +14,8 @@ is rebased on the 1.5.3 step pins.
   the `.nwb` file; `skip_streams` is a `;`-separated list of substrings, and streams whose name contains one of them
   are not processed; `start` / `end` (seconds) apply to every stream. A run takes exactly one row (the pipeline stops
   otherwise); several sessions per run are planned.
+- `NWB_LFP` runs once per stream (job dispatch's jobs grouped by stream), so the probes' LFP is computed in
+  parallel.
 - Job dispatch (`EPHYS_JOB_DISPATCH`, `bin/job_dispatch.py`, a port of aind-ephys-job-dispatch) replaces the per-row
   planner: once per session, it finds the AP streams and their LFP streams, leaves out NI-DAQ, LFP and sync streams,
   the `skip_streams` matches and the streams without a probe, applies the interval, the timestamps strategy and

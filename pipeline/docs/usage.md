@@ -328,7 +328,7 @@ its compute. Memory and time grow with the attempt number:
 | `process_single` | 1 | 8 GB | 12 h | no | `EPHYS_PROVENANCE`, `EPHYS_JOB_DISPATCH`, `EPHYS_METADATA`, `EPHYS_CURATION`, `EPHYS_VISUALIZATION`, `EPHYS_QUALITYCONTROL`, `EPHYS_QCCOLLECTOR` |
 | `process_low` | 4 | 32 GB | 12 h | no | `NWB_UNITS`, `NWB_ECEPHYS` |
 | `process_medium` | 8 | 64 GB | 12 h | no | none |
-| `process_high` | 16 | 64 GB | 12 h | no | `EPHYS_PREPROCESSING`, `SPYKINGCIRCUS2_SPIKESORT`, `LUPIN_SPIKESORT`, `EPHYS_POSTPROCESSING`, `NWB_LFP` (one per row) |
+| `process_high` | 16 | 64 GB | 12 h | no | `EPHYS_PREPROCESSING`, `SPYKINGCIRCUS2_SPIKESORT`, `LUPIN_SPIKESORT`, `EPHYS_POSTPROCESSING`, `NWB_LFP` (one per stream) |
 | `process_gpu` | 8 | 30 GB | 24 h | 1 | `KILOSORT25_SPIKESORT`, `KILOSORT4_SPIKESORT`, `DARTSORT_SPIKESORT` |
 
 The sizes come from a full-session run on AWS Batch (two 125-minute Neuropixels streams sorted with Kilosort4): each

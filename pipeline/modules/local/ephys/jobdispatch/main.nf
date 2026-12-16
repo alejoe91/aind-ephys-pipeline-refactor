@@ -38,7 +38,9 @@ process EPHYS_JOB_DISPATCH {
 
     stub:
     """
-    # two shanks, so the per-shank fan-out is exercised
-    touch job_${meta.id}_recording1_group0.json job_${meta.id}_recording1_group1.json
+    # two streams of two shanks, so the per-shank fan-out and the per-stream LFP are exercised
+    for stream in ProbeA ProbeB; do
+        touch job_${meta.id}-\${stream}_recording1_group0.json job_${meta.id}-\${stream}_recording1_group1.json
+    done
     """
 }

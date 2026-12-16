@@ -491,7 +491,7 @@ def run() -> None:
                             write_as="lfp",
                         )
 
-                        # the LFP computed per row by NWB_LFP, read in place
+                        # the LFP computed per stream by NWB_LFP, read in place
                         lfp_uri = lfp_zarrs.get(f"lfp_{block_str}_{stream_name}_{recording_str}.zarr")
                         if lfp_uri is None:
                             raise FileNotFoundError(f"No LFP from NWB_LFP for {block_str}_{stream_name}_{recording_str}")

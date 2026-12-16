@@ -1,5 +1,5 @@
 // Write the NWB files (aind-ecephys-nwb): one per block/segment with all streams, the session metadata, the electrodes,
-// raw data (write_raw) and the LFP computed per row by NWB_LFP (read in place)
+// raw data (write_raw) and the LFP computed per stream by NWB_LFP (read in place)
 process NWB_ECEPHYS {
     tag 'nwb-ecephys'
     label 'process_low'

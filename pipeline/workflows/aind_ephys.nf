@@ -42,7 +42,6 @@ workflow AIND_EPHYS {
     def skip_streams = skip_streams_field ?: null
     def start = start_field == [] ? null : start_field
     def end = end_field == [] ? null : end_field
-
     if( start != null && end != null && start >= end ) {
         error "start must be before end: ${row.id}"
     }

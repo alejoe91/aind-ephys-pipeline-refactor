@@ -3,7 +3,7 @@
 // preprocesses each job in its own task.
 process EPHYS_JOB_DISPATCH {
     tag "${meta.id}"
-    label 'process_single'
+    label 'process_low'   // the timestamp check reads every stream's timestamps (1.5: 4 CPUs, 32 GB)
 
     input:
     // the row: its input type, the s3:// session read in place (AIND on S3, otherwise null), streams to skip, interval

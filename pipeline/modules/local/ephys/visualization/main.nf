@@ -1,7 +1,7 @@
 // Plots and Figpack visualizations (aind-ephys-visualization)
 process EPHYS_VISUALIZATION {
     tag "${meta.id}"
-    label 'process_single'
+    label 'process_visualize'
 
     input:
     tuple val(meta), path(job), path(preprocessed), path(viz), path(motion), val(postprocessed), path(unit_labels), path(sorting_data_process)

@@ -13,7 +13,9 @@ parameter. Defaults come from pipeline/assets/default_params.json; main.nf conve
   never be blank
 - the session is the data asset mounted as `input` (Code Ocean passes its S3 location as --input_url), in the format
   job_dispatch.input; the sample sheet (--input) has no field, as a blank one would arrive as `true`
-- entries other than "parameters" in an existing app-panel.json (e.g. datasets) are kept
+- grouped in Code Ocean's "categories": one per top-level section, one per sorter (spikesorting.<sorter>), and
+  "Pipeline options" first (FIRST and top-level values)
+- entries other than "parameters" and "categories" in an existing app-panel.json (e.g. datasets) are kept
 
 Usage:
     python tests/build_app_panel.py           # write .codeocean/app-panel.json
@@ -71,6 +73,19 @@ def leaves(node, value, path, schema):
         yield ".".join(path), node, value
 
 
+def category(path, schema):
+    """(id, name, description) of the panel section a value's dotted path belongs to."""
+    if path in FIRST or "." not in path:
+        return "pipeline_options", "Pipeline options", "Spike sorter, input format and pipeline version."
+    keys = path.split(".")
+    node = resolve(schema["properties"][keys[0]], schema)
+    if keys[0] == "spikesorting" and keys[1] in node["properties"]:
+        sorter = resolve(node["properties"][keys[1]], schema)
+        description = f"{sorter.get('description', '')} Used only when spikesorting.sorter = {keys[1]}.".strip()
+        return f"spikesorting_{keys[1]}", f"Spike sorting: {keys[1]}", description
+    return keys[0], keys[0].replace("_", " ").capitalize(), node.get("description", "")
+
+
 def entry(name, node, default):
     types = node.get("type") if isinstance(node.get("type"), list) else [node.get("type")]
     if types == [None] and isinstance(default, (dict, list)):
@@ -102,7 +117,15 @@ def build():
     defaults = json.loads(DEFAULTS.read_text())
     params = {name: entry(name, node, default) for name, node, default in leaves(schema, defaults, [], schema)}
     order = [n for n in FIRST if n in params] + [n for n in params if n not in FIRST]
+    categories = {}
+    for name in order:
+        cat_id, cat_name, cat_description = category(name, schema)
+        categories.setdefault(cat_id, {"id": cat_id, "name": cat_name, "description": cat_description})
+        params[name] = {"id": params[name]["id"], "category": cat_id, **params[name]}
+    # Code Ocean lists a category's parameters together: keep each category's parameters contiguous
+    order.sort(key=lambda n: list(categories).index(params[n]["category"]))
     panel = json.loads(PANEL.read_text()) if PANEL.exists() else {"version": 1, "named_parameters": True}
+    panel["categories"] = list(categories.values())
     panel["parameters"] = [params[n] for n in order]
     return json.dumps(panel, indent=4) + "\n"
 

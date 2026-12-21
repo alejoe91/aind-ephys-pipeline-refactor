@@ -253,7 +253,8 @@ Later ones win, key by key:
 
 Code Ocean passes only the parameters of its App Panel, [`.codeocean/app-panel.json`](../.codeocean/app-panel.json).
 It is generated from the schema and the defaults, with one field per value named by its dotted path (e.g.
-`postprocessing.extensions.correlograms.window_ms`). Objects that are empty by default, such as a step's `job_kwargs`
+`postprocessing.extensions.correlograms.window_ms`), grouped in sections: one per top-level section of the
+parameters, one per sorter, and "Pipeline options" (sorter, input format, pipeline version) first. Objects that are empty by default, such as a step's `job_kwargs`
 or `postprocessing.extensions.amplitude_scalings`, are one JSON field. Keys with no default (e.g. optional metric
 parameters), empty-text defaults and hidden keys are not in the panel: set them with a parameter file. The session is
 the data asset mounted as `input` (passed as `--input_url`), in the format chosen in the `job_dispatch.input` field;

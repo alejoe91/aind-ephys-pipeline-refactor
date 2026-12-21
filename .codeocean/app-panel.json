@@ -4,6 +4,7 @@
     "parameters": [
         {
             "id": "7f539f3af20f42f8",
+            "category": "pipeline_options",
             "name": "spikesorting.sorter",
             "param_name": "spikesorting.sorter",
             "description": "Spike sorter to use.",
@@ -20,6 +21,7 @@
         },
         {
             "id": "a176b0fe45953702",
+            "category": "pipeline_options",
             "name": "job_dispatch.input",
             "param_name": "job_dispatch.input",
             "description": "Format of the session at input_url (DATA_PATH): aind (the session folder), spikeglx / openephys (the session folder), nwb (the .nwb file), spikeinterface (a recording saved by SpikeInterface). Not used with a sample sheet (--input), whose rows give it.",
@@ -36,6 +38,7 @@
         },
         {
             "id": "f4dab3e414ab037f",
+            "category": "pipeline_options",
             "name": "pipeline_version",
             "param_name": "pipeline_version",
             "description": "Version of the pipeline the parameters are compatible with. This should be updated when default parameters are changed in a way that is not backward compatible.",
@@ -45,6 +48,7 @@
         },
         {
             "id": "57ccbe9790392f3c",
+            "category": "global_job_kwargs",
             "name": "global_job_kwargs.chunk_duration",
             "param_name": "global_job_kwargs.chunk_duration",
             "description": "Duration of each processing chunk (e.g., '1s').",
@@ -54,6 +58,7 @@
         },
         {
             "id": "b677b8b4a3db3502",
+            "category": "global_job_kwargs",
             "name": "global_job_kwargs.progress_bar",
             "param_name": "global_job_kwargs.progress_bar",
             "description": "Whether to display a progress bar.",
@@ -67,6 +72,7 @@
         },
         {
             "id": "bcf39a8da5375fa5",
+            "category": "global_job_kwargs",
             "name": "global_job_kwargs.mp_context",
             "param_name": "global_job_kwargs.mp_context",
             "description": "Multiprocessing context to use for parallel processing.",
@@ -81,6 +87,7 @@
         },
         {
             "id": "858b949bc59d7d57",
+            "category": "job_dispatch",
             "name": "job_dispatch.split_segments",
             "param_name": "job_dispatch.split_segments",
             "description": "Whether to split recording segments for parallel processing.",
@@ -94,6 +101,7 @@
         },
         {
             "id": "2cea525fe36dbb49",
+            "category": "job_dispatch",
             "name": "job_dispatch.split_groups",
             "param_name": "job_dispatch.split_groups",
             "description": "Whether to process different channel groups separately.",
@@ -107,6 +115,7 @@
         },
         {
             "id": "184a69577a2aa11c",
+            "category": "job_dispatch",
             "name": "job_dispatch.timestamps_strategy",
             "param_name": "job_dispatch.timestamps_strategy",
             "description": "What to do with recordings with faulty timestamps: 'skip' (no check), 'reset' (reset timestamps), or 'drop' (do not process the recording).",
@@ -121,6 +130,7 @@
         },
         {
             "id": "ab4c12b07c0df1c6",
+            "category": "job_dispatch",
             "name": "job_dispatch.min_recording_duration",
             "param_name": "job_dispatch.min_recording_duration",
             "description": "Minimum duration in seconds for a recording to be processed. -1 means this check is disabled.",
@@ -130,6 +140,7 @@
         },
         {
             "id": "c707e56840c8d3b3",
+            "category": "preprocessing",
             "name": "preprocessing.job_kwargs",
             "param_name": "preprocessing.job_kwargs",
             "description": "Per-step SpikeInterface job keyword arguments. Keys set here override global_job_kwargs; leave empty to inherit them. (JSON object)",
@@ -139,6 +150,7 @@
         },
         {
             "id": "6da544a06a7ad5e9",
+            "category": "preprocessing",
             "name": "preprocessing.min_preprocessing_duration",
             "param_name": "preprocessing.min_preprocessing_duration",
             "description": "Minimum recording duration in seconds required to run preprocessing.",
@@ -148,6 +160,7 @@
         },
         {
             "id": "f08cd7e65011e35b",
+            "category": "preprocessing",
             "name": "preprocessing.filter_type",
             "param_name": "preprocessing.filter_type",
             "description": "Type of frequency filter to apply.",
@@ -161,6 +174,7 @@
         },
         {
             "id": "c45d4ba9c448f799",
+            "category": "preprocessing",
             "name": "preprocessing.remove_out_channels",
             "param_name": "preprocessing.remove_out_channels",
             "description": "Whether to remove outside-brain channels.",
@@ -174,6 +188,7 @@
         },
         {
             "id": "9a423a7f6c8bb048",
+            "category": "preprocessing",
             "name": "preprocessing.remove_bad_channels",
             "param_name": "preprocessing.remove_bad_channels",
             "description": "Whether to remove detected bad channels.",
@@ -187,6 +202,7 @@
         },
         {
             "id": "581c82704ec9963f",
+            "category": "preprocessing",
             "name": "preprocessing.max_bad_channel_fraction",
             "param_name": "preprocessing.max_bad_channel_fraction",
             "description": "Maximum fraction of bad channels allowed. If exceeded, the recording is skipped.",
@@ -196,6 +212,7 @@
         },
         {
             "id": "8e3e1f990d6c2c09",
+            "category": "preprocessing",
             "name": "preprocessing.denoising_strategy",
             "param_name": "preprocessing.denoising_strategy",
             "description": "Denoising strategy: common median reference (cmr) or highpass spatial filter (destripe).",
@@ -209,6 +226,7 @@
         },
         {
             "id": "6413361b83283ca2",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.phase_shift.margin_ms",
             "param_name": "preprocessing.default_preprocessing_pipeline.phase_shift.margin_ms",
             "description": "Margin in milliseconds for edge effects.",
@@ -218,6 +236,7 @@
         },
         {
             "id": "b732e7e3794ac7ee",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.highpass_filter.freq_min",
             "param_name": "preprocessing.default_preprocessing_pipeline.highpass_filter.freq_min",
             "description": "Minimum frequency cutoff in Hz.",
@@ -227,6 +246,7 @@
         },
         {
             "id": "e365985619d3b487",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.bandpass_filter.freq_min",
             "param_name": "preprocessing.default_preprocessing_pipeline.bandpass_filter.freq_min",
             "description": "Minimum frequency cutoff in Hz.",
@@ -236,6 +256,7 @@
         },
         {
             "id": "defa53525dee7b0a",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.bandpass_filter.freq_max",
             "param_name": "preprocessing.default_preprocessing_pipeline.bandpass_filter.freq_max",
             "description": "Maximum frequency cutoff in Hz.",
@@ -245,6 +266,7 @@
         },
         {
             "id": "171d6e97b2a4ee0a",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_bad_channels.method",
             "param_name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_bad_channels.method",
             "description": "Method used for bad channel detection.",
@@ -254,6 +276,7 @@
         },
         {
             "id": "7184d6b35c7ea392",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_bad_channels.dead_channel_threshold",
             "param_name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_bad_channels.dead_channel_threshold",
             "description": "Threshold for dead channel detection.",
@@ -263,6 +286,7 @@
         },
         {
             "id": "4b82c37573d1100c",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_bad_channels.noisy_channel_threshold",
             "param_name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_bad_channels.noisy_channel_threshold",
             "description": "Threshold for noisy channel detection.",
@@ -272,6 +296,7 @@
         },
         {
             "id": "993d157725e8f9eb",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_bad_channels.outside_channel_threshold",
             "param_name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_bad_channels.outside_channel_threshold",
             "description": "Threshold for outside-brain channel detection.",
@@ -281,6 +306,7 @@
         },
         {
             "id": "e2f6f171a21b30da",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_bad_channels.outside_channels_location",
             "param_name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_bad_channels.outside_channels_location",
             "description": "Expected location of outside-brain channels on the probe.",
@@ -295,6 +321,7 @@
         },
         {
             "id": "7501fe34d452745b",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_bad_channels.n_neighbors",
             "param_name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_bad_channels.n_neighbors",
             "description": "Number of neighbor channels to use for detection.",
@@ -304,6 +331,7 @@
         },
         {
             "id": "bdf833debdeae856",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_bad_channels.channel_filters",
             "param_name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_bad_channels.channel_filters",
             "description": "List of channel types to filter out. (comma-separated list)",
@@ -313,6 +341,7 @@
         },
         {
             "id": "c4221b9d909f3766",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_bad_channels.seed",
             "param_name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_bad_channels.seed",
             "description": "Random seed for reproducibility.",
@@ -322,6 +351,7 @@
         },
         {
             "id": "35c2e49fa9a8d41a",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.common_reference.reference",
             "param_name": "preprocessing.default_preprocessing_pipeline.common_reference.reference",
             "description": "Type of reference: global or local.",
@@ -335,6 +365,7 @@
         },
         {
             "id": "6ca1be8554f3a1b8",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.common_reference.operator",
             "param_name": "preprocessing.default_preprocessing_pipeline.common_reference.operator",
             "description": "Operator used for computing the reference.",
@@ -348,6 +379,7 @@
         },
         {
             "id": "5aea2b21f2e040f6",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.highpass_spatial_filter.n_channel_pad",
             "param_name": "preprocessing.default_preprocessing_pipeline.highpass_spatial_filter.n_channel_pad",
             "description": "Number of channels to pad.",
@@ -357,6 +389,7 @@
         },
         {
             "id": "d0111ee63ee57b62",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.highpass_spatial_filter.n_channel_taper",
             "param_name": "preprocessing.default_preprocessing_pipeline.highpass_spatial_filter.n_channel_taper",
             "description": "Number of channels for tapering. If null, defaults to n_channel_pad. (null: none)",
@@ -366,6 +399,7 @@
         },
         {
             "id": "ea9731742056b928",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.highpass_spatial_filter.direction",
             "param_name": "preprocessing.default_preprocessing_pipeline.highpass_spatial_filter.direction",
             "description": "Direction of the spatial filter.",
@@ -375,6 +409,7 @@
         },
         {
             "id": "84ebe321a7476744",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.highpass_spatial_filter.apply_agc",
             "param_name": "preprocessing.default_preprocessing_pipeline.highpass_spatial_filter.apply_agc",
             "description": "Whether to apply automatic gain control.",
@@ -388,6 +423,7 @@
         },
         {
             "id": "e2ca1c3763534513",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.highpass_spatial_filter.agc_window_length_s",
             "param_name": "preprocessing.default_preprocessing_pipeline.highpass_spatial_filter.agc_window_length_s",
             "description": "Window length in seconds for AGC.",
@@ -397,6 +433,7 @@
         },
         {
             "id": "445c576c502c1164",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.highpass_spatial_filter.highpass_butter_order",
             "param_name": "preprocessing.default_preprocessing_pipeline.highpass_spatial_filter.highpass_butter_order",
             "description": "Order of the Butterworth highpass filter.",
@@ -406,6 +443,7 @@
         },
         {
             "id": "6210f78296b51a4c",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.highpass_spatial_filter.highpass_butter_wn",
             "param_name": "preprocessing.default_preprocessing_pipeline.highpass_spatial_filter.highpass_butter_wn",
             "description": "Normalized cutoff frequency for the Butterworth filter.",
@@ -415,6 +453,7 @@
         },
         {
             "id": "3d4fc4e37cd5e738",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_artifacts.recording_to_detect",
             "param_name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_artifacts.recording_to_detect",
             "description": "Recording to use for artifact detection.",
@@ -424,6 +463,7 @@
         },
         {
             "id": "4d7a49a4cd30f6f9",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_artifacts.method",
             "param_name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_artifacts.method",
             "description": "Method for artifact detection and removal.",
@@ -433,6 +473,7 @@
         },
         {
             "id": "65513de5daf739ca",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_artifacts.method_kwargs",
             "param_name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_artifacts.method_kwargs",
             "description": "Keyword arguments for the artifact detection method. (JSON object) (null: none)",
@@ -442,6 +483,7 @@
         },
         {
             "id": "6ef962afa2f16cd6",
+            "category": "preprocessing",
             "name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_artifacts.mode",
             "param_name": "preprocessing.default_preprocessing_pipeline.detect_and_remove_artifacts.mode",
             "description": "Mode for artifact detection and removal.",
@@ -451,6 +493,7 @@
         },
         {
             "id": "2d30289c13d2f8db",
+            "category": "preprocessing",
             "name": "preprocessing.custom_preprocessing_pipeline",
             "param_name": "preprocessing.custom_preprocessing_pipeline",
             "description": "Custom preprocessing pipeline configuration. If null, uses the default pipeline. (JSON object) (null: none)",
@@ -460,6 +503,7 @@
         },
         {
             "id": "693a85c3c937e14f",
+            "category": "preprocessing",
             "name": "preprocessing.motion_correction.compute",
             "param_name": "preprocessing.motion_correction.compute",
             "description": "Whether to compute motion correction.",
@@ -473,6 +517,7 @@
         },
         {
             "id": "c6922ddba19a7a7e",
+            "category": "preprocessing",
             "name": "preprocessing.motion_correction.apply",
             "param_name": "preprocessing.motion_correction.apply",
             "description": "Whether to apply motion correction.",
@@ -486,6 +531,7 @@
         },
         {
             "id": "0c18cd513acc49ac",
+            "category": "preprocessing",
             "name": "preprocessing.motion_correction.preset",
             "param_name": "preprocessing.motion_correction.preset",
             "description": "Motion correction preset algorithm.",
@@ -503,6 +549,7 @@
         },
         {
             "id": "e01e7539fb84c222",
+            "category": "preprocessing",
             "name": "preprocessing.motion_correction.detect_kwargs",
             "param_name": "preprocessing.motion_correction.detect_kwargs",
             "description": "Additional keyword arguments for peak detection. (JSON object)",
@@ -512,6 +559,7 @@
         },
         {
             "id": "e8b29429e551ebec",
+            "category": "preprocessing",
             "name": "preprocessing.motion_correction.select_kwargs",
             "param_name": "preprocessing.motion_correction.select_kwargs",
             "description": "Additional keyword arguments for peak selection. (JSON object)",
@@ -521,6 +569,7 @@
         },
         {
             "id": "5de61e6b55c457b1",
+            "category": "preprocessing",
             "name": "preprocessing.motion_correction.localize_peaks_kwargs",
             "param_name": "preprocessing.motion_correction.localize_peaks_kwargs",
             "description": "Additional keyword arguments for peak localization. (JSON object)",
@@ -530,6 +579,7 @@
         },
         {
             "id": "7b84034efbc38800",
+            "category": "preprocessing",
             "name": "preprocessing.motion_correction.estimate_motion_kwargs",
             "param_name": "preprocessing.motion_correction.estimate_motion_kwargs",
             "description": "Additional keyword arguments for motion estimation. (JSON object)",
@@ -539,6 +589,7 @@
         },
         {
             "id": "55f41334c538e33c",
+            "category": "preprocessing",
             "name": "preprocessing.motion_correction.interpolate_motion_kwargs",
             "param_name": "preprocessing.motion_correction.interpolate_motion_kwargs",
             "description": "Additional keyword arguments for motion interpolation. (JSON object)",
@@ -548,6 +599,7 @@
         },
         {
             "id": "b6efdb5e3c8244d1",
+            "category": "postprocessing",
             "name": "postprocessing.job_kwargs",
             "param_name": "postprocessing.job_kwargs",
             "description": "Per-step SpikeInterface job keyword arguments. Keys set here override global_job_kwargs; leave empty to inherit them. (JSON object)",
@@ -557,6 +609,7 @@
         },
         {
             "id": "d09ace7462a4d31e",
+            "category": "postprocessing",
             "name": "postprocessing.use_motion_corrected",
             "param_name": "postprocessing.use_motion_corrected",
             "description": "Whether to use the motion-corrected recording for postprocessing.",
@@ -570,6 +623,7 @@
         },
         {
             "id": "601098b028c89c74",
+            "category": "postprocessing",
             "name": "postprocessing.duplicate_threshold",
             "param_name": "postprocessing.duplicate_threshold",
             "description": "Agreement threshold for removing duplicate units.",
@@ -579,6 +633,7 @@
         },
         {
             "id": "280fb813253c3914",
+            "category": "postprocessing",
             "name": "postprocessing.return_in_uV",
             "param_name": "postprocessing.return_in_uV",
             "description": "Whether to return traces scaled in microvolts.",
@@ -592,6 +647,7 @@
         },
         {
             "id": "8521857e2d334e6c",
+            "category": "postprocessing",
             "name": "postprocessing.sparsity.method",
             "param_name": "postprocessing.sparsity.method",
             "description": "Method used to compute channel sparsity.",
@@ -610,6 +666,7 @@
         },
         {
             "id": "dfd072a2a5a10d0b",
+            "category": "postprocessing",
             "name": "postprocessing.sparsity.radius_um",
             "param_name": "postprocessing.sparsity.radius_um",
             "description": "Radius in micrometers for sparsity computation (used when method is 'radius').",
@@ -619,6 +676,7 @@
         },
         {
             "id": "57151f215bac0209",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.random_spikes.max_spikes_per_unit",
             "param_name": "postprocessing.extensions.random_spikes.max_spikes_per_unit",
             "description": "Maximum number of spikes per unit to use.",
@@ -628,6 +686,7 @@
         },
         {
             "id": "369e24f85f937be0",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.random_spikes.method",
             "param_name": "postprocessing.extensions.random_spikes.method",
             "description": "Method for selecting random spikes.",
@@ -641,6 +700,7 @@
         },
         {
             "id": "f7ad4b9c3eb3c02a",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.random_spikes.margin_size",
             "param_name": "postprocessing.extensions.random_spikes.margin_size",
             "description": "Margin size for spike selection. If null, no margin is applied. (null: none)",
@@ -650,6 +710,7 @@
         },
         {
             "id": "3be619aa577cf043",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.random_spikes.seed",
             "param_name": "postprocessing.extensions.random_spikes.seed",
             "description": "Random seed for reproducibility. If null, no seed is set. (null: none)",
@@ -659,6 +720,7 @@
         },
         {
             "id": "228c8468bdf008a2",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.noise_levels.random_slices_kwargs.num_chunks_per_segment",
             "param_name": "postprocessing.extensions.noise_levels.random_slices_kwargs.num_chunks_per_segment",
             "description": "Number of chunks per segment to use for noise estimation.",
@@ -668,6 +730,7 @@
         },
         {
             "id": "32e452e80a554dfb",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.noise_levels.random_slices_kwargs.chunk_size",
             "param_name": "postprocessing.extensions.noise_levels.random_slices_kwargs.chunk_size",
             "description": "Size of each chunk in samples.",
@@ -677,6 +740,7 @@
         },
         {
             "id": "e4020185e3b48fc3",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.noise_levels.random_slices_kwargs.seed",
             "param_name": "postprocessing.extensions.noise_levels.random_slices_kwargs.seed",
             "description": "Random seed for reproducibility. (null: none)",
@@ -686,6 +750,7 @@
         },
         {
             "id": "47dc71f3c0043ddf",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.waveforms.ms_before",
             "param_name": "postprocessing.extensions.waveforms.ms_before",
             "description": "Time in milliseconds to extract before spike peak.",
@@ -695,6 +760,7 @@
         },
         {
             "id": "163f69805988829c",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.waveforms.ms_after",
             "param_name": "postprocessing.extensions.waveforms.ms_after",
             "description": "Time in milliseconds to extract after spike peak.",
@@ -704,6 +770,7 @@
         },
         {
             "id": "5fd232dd5ac317a8",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.waveforms.dtype",
             "param_name": "postprocessing.extensions.waveforms.dtype",
             "description": "Data type for waveforms. If null, uses the recording's dtype. (null: none)",
@@ -713,6 +780,7 @@
         },
         {
             "id": "4a2589e8f927bfa6",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.templates",
             "param_name": "postprocessing.extensions.templates",
             "description": "Parameters for template computation. (JSON object)",
@@ -722,6 +790,7 @@
         },
         {
             "id": "caccac44efbc39b9",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.spike_amplitudes",
             "param_name": "postprocessing.extensions.spike_amplitudes",
             "description": "Parameters for spike amplitude computation. (JSON object)",
@@ -731,6 +800,7 @@
         },
         {
             "id": "ace88eac362ff465",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.template_similarity.method",
             "param_name": "postprocessing.extensions.template_similarity.method",
             "description": "Method used to compute template similarity.",
@@ -740,6 +810,7 @@
         },
         {
             "id": "dc200f6f3e40d9dd",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.correlograms.window_ms",
             "param_name": "postprocessing.extensions.correlograms.window_ms",
             "description": "Window size in milliseconds.",
@@ -749,6 +820,7 @@
         },
         {
             "id": "1def6ee7649642e8",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.correlograms.bin_ms",
             "param_name": "postprocessing.extensions.correlograms.bin_ms",
             "description": "Bin size in milliseconds.",
@@ -758,6 +830,7 @@
         },
         {
             "id": "b738ac36874e41f2",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.isi_histograms.window_ms",
             "param_name": "postprocessing.extensions.isi_histograms.window_ms",
             "description": "Window size in milliseconds.",
@@ -767,6 +840,7 @@
         },
         {
             "id": "7a0fe8d2c28f7979",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.isi_histograms.bin_ms",
             "param_name": "postprocessing.extensions.isi_histograms.bin_ms",
             "description": "Bin size in milliseconds.",
@@ -776,6 +850,7 @@
         },
         {
             "id": "2e3c3634a70e968c",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.unit_locations.method",
             "param_name": "postprocessing.extensions.unit_locations.method",
             "description": "Method for estimating unit locations.",
@@ -785,6 +860,7 @@
         },
         {
             "id": "e870d7a7017be188",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.spike_locations.method",
             "param_name": "postprocessing.extensions.spike_locations.method",
             "description": "Method for estimating spike locations.",
@@ -794,6 +870,7 @@
         },
         {
             "id": "3b3aa629ef7f5386",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.template_metrics.upsampling_factor",
             "param_name": "postprocessing.extensions.template_metrics.upsampling_factor",
             "description": "Factor for upsampling templates before computing metrics.",
@@ -803,6 +880,7 @@
         },
         {
             "id": "d46f08bc774b5da5",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.template_metrics.include_multi_channel_metrics",
             "param_name": "postprocessing.extensions.template_metrics.include_multi_channel_metrics",
             "description": "Whether to include multi-channel template metrics.",
@@ -816,6 +894,7 @@
         },
         {
             "id": "75a8439a5ee82c8a",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.principal_components.n_components",
             "param_name": "postprocessing.extensions.principal_components.n_components",
             "description": "Number of principal components to compute.",
@@ -825,6 +904,7 @@
         },
         {
             "id": "e3ddabc0138a1c27",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.principal_components.mode",
             "param_name": "postprocessing.extensions.principal_components.mode",
             "description": "Mode for PCA computation.",
@@ -839,6 +919,7 @@
         },
         {
             "id": "b27e0850309dccb6",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.principal_components.whiten",
             "param_name": "postprocessing.extensions.principal_components.whiten",
             "description": "Whether to whiten the principal components.",
@@ -852,6 +933,7 @@
         },
         {
             "id": "9b6b019534d088db",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.amplitude_scalings",
             "param_name": "postprocessing.extensions.amplitude_scalings",
             "description": "Parameters for amplitude scaling computation. Uses SpikeInterface defaults when empty. (JSON object)",
@@ -861,6 +943,7 @@
         },
         {
             "id": "1a124fb5d171557a",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.valid_unit_periods",
             "param_name": "postprocessing.extensions.valid_unit_periods",
             "description": "Parameters for valid unit period detection. Uses SpikeInterface defaults when empty. (JSON object)",
@@ -870,6 +953,7 @@
         },
         {
             "id": "7a12429915369a8b",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_names",
             "param_name": "postprocessing.extensions.quality_metrics.metric_names",
             "description": "List of quality metric names to compute. (comma-separated list)",
@@ -879,6 +963,7 @@
         },
         {
             "id": "6e2c611ecfab034e",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.presence_ratio.bin_duration_s",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.presence_ratio.bin_duration_s",
             "description": "Bin duration in seconds for presence ratio computation.",
@@ -888,6 +973,7 @@
         },
         {
             "id": "44be90e595c04f15",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.snr.method",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.snr.method",
             "description": "Mode for peak detection in SNR computation.",
@@ -901,6 +987,7 @@
         },
         {
             "id": "f65a869be1651019",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.isi_violation.isi_threshold_ms",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.isi_violation.isi_threshold_ms",
             "description": "ISI threshold in milliseconds for violation detection.",
@@ -910,6 +997,7 @@
         },
         {
             "id": "caa421d92a683075",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.isi_violation.min_isi_ms",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.isi_violation.min_isi_ms",
             "description": "Minimum ISI in milliseconds.",
@@ -919,6 +1007,7 @@
         },
         {
             "id": "3499cfa8aaad0783",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.rp_violation.refractory_period_ms",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.rp_violation.refractory_period_ms",
             "description": "Refractory period in milliseconds.",
@@ -928,6 +1017,7 @@
         },
         {
             "id": "0678d87b79f1bf14",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.rp_violation.censored_period_ms",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.rp_violation.censored_period_ms",
             "description": "Censored period in milliseconds.",
@@ -937,6 +1027,7 @@
         },
         {
             "id": "dea3969d161f5cc1",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.sliding_rp_violation.bin_size_ms",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.sliding_rp_violation.bin_size_ms",
             "description": "Bin size in milliseconds.",
@@ -946,6 +1037,7 @@
         },
         {
             "id": "a946165d77cfdb91",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.sliding_rp_violation.window_size_s",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.sliding_rp_violation.window_size_s",
             "description": "Window size in seconds.",
@@ -955,6 +1047,7 @@
         },
         {
             "id": "40164aa3b66e05c0",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.sliding_rp_violation.exclude_ref_period_below_ms",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.sliding_rp_violation.exclude_ref_period_below_ms",
             "description": "Exclude refractory periods below this value in milliseconds.",
@@ -964,6 +1057,7 @@
         },
         {
             "id": "8632a163c541ba6b",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.sliding_rp_violation.max_ref_period_ms",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.sliding_rp_violation.max_ref_period_ms",
             "description": "Maximum refractory period in milliseconds.",
@@ -973,6 +1067,7 @@
         },
         {
             "id": "c2a3761a17decb2c",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.sliding_rp_violation.contamination_values",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.sliding_rp_violation.contamination_values",
             "description": "Contamination values to test. If null, uses defaults. (comma-separated list) (null: none)",
@@ -982,6 +1077,7 @@
         },
         {
             "id": "0a47f6d532a8c1d7",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.amplitude_cutoff.num_histogram_bins",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.amplitude_cutoff.num_histogram_bins",
             "description": "Number of bins for the amplitude histogram.",
@@ -991,6 +1087,7 @@
         },
         {
             "id": "d97b746894b213f2",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.amplitude_cutoff.histogram_smoothing_value",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.amplitude_cutoff.histogram_smoothing_value",
             "description": "Smoothing value for the amplitude histogram.",
@@ -1000,6 +1097,7 @@
         },
         {
             "id": "211221074271a3f3",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.amplitude_cutoff.amplitudes_bins_min_ratio",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.amplitude_cutoff.amplitudes_bins_min_ratio",
             "description": "Minimum ratio of amplitudes to bins.",
@@ -1009,6 +1107,7 @@
         },
         {
             "id": "7a67d3e4ee6d565c",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.amplitude_cv.average_num_spikes_per_bin",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.amplitude_cv.average_num_spikes_per_bin",
             "description": "Average number of spikes per bin.",
@@ -1018,6 +1117,7 @@
         },
         {
             "id": "bdd4fad321b7e444",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.amplitude_cv.percentiles",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.amplitude_cv.percentiles",
             "description": "Percentiles for amplitude CV computation. (comma-separated list)",
@@ -1027,6 +1127,7 @@
         },
         {
             "id": "12e53855d92e3a6f",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.amplitude_cv.min_num_bins",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.amplitude_cv.min_num_bins",
             "description": "Minimum number of bins required.",
@@ -1036,6 +1137,7 @@
         },
         {
             "id": "b513a78debbd51d2",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.amplitude_cv.amplitude_extension",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.amplitude_cv.amplitude_extension",
             "description": "Name of the amplitude extension to use.",
@@ -1045,6 +1147,7 @@
         },
         {
             "id": "e3ba11d4f9fa0454",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.firing_range.bin_size_s",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.firing_range.bin_size_s",
             "description": "Bin size in seconds for firing range computation.",
@@ -1054,6 +1157,7 @@
         },
         {
             "id": "d93e51e9e023f18e",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.firing_range.percentiles",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.firing_range.percentiles",
             "description": "Percentiles for firing range computation. (comma-separated list)",
@@ -1063,6 +1167,7 @@
         },
         {
             "id": "ca9a5bc17e5f9dc5",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.noise_cutoff.high_quantile",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.noise_cutoff.high_quantile",
             "description": "Upper quantile for noise cutoff estimation.",
@@ -1072,6 +1177,7 @@
         },
         {
             "id": "0ac9d7e948ba5ea2",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.noise_cutoff.low_quantile",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.noise_cutoff.low_quantile",
             "description": "Lower quantile for noise cutoff estimation.",
@@ -1081,6 +1187,7 @@
         },
         {
             "id": "8a11fd70d24023d6",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.noise_cutoff.n_bins",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.noise_cutoff.n_bins",
             "description": "Number of bins for noise cutoff histogram.",
@@ -1090,6 +1197,7 @@
         },
         {
             "id": "c39d960a170d09d4",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.sd_ratio.censored_period_ms",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.sd_ratio.censored_period_ms",
             "description": "Censored period in milliseconds around each spike.",
@@ -1099,6 +1207,7 @@
         },
         {
             "id": "841778452245c758",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.sd_ratio.correct_for_drift",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.sd_ratio.correct_for_drift",
             "description": "Whether to correct for drift when computing SD ratio.",
@@ -1112,6 +1221,7 @@
         },
         {
             "id": "14c0dcf80ce86b31",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.sd_ratio.correct_for_template_itself",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.sd_ratio.correct_for_template_itself",
             "description": "Whether to correct for the template signal when computing SD ratio.",
@@ -1125,6 +1235,7 @@
         },
         {
             "id": "f7dcd820bdd5bb3b",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.nearest_neighbor.max_spikes",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.nearest_neighbor.max_spikes",
             "description": "Maximum number of spikes to use.",
@@ -1134,6 +1245,7 @@
         },
         {
             "id": "7ead7df5f5f881f9",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.nearest_neighbor.n_neighbors",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.nearest_neighbor.n_neighbors",
             "description": "Number of nearest neighbors.",
@@ -1143,6 +1255,7 @@
         },
         {
             "id": "bddf5eea02e70e23",
+            "category": "postprocessing",
             "name": "postprocessing.extensions.quality_metrics.metric_params.silhouette.method",
             "param_name": "postprocessing.extensions.quality_metrics.metric_params.silhouette.method",
             "description": "Silhouette scoring methods to compute. (comma-separated list)",
@@ -1152,6 +1265,7 @@
         },
         {
             "id": "0e989fe05bfcb350",
+            "category": "curation",
             "name": "curation.job_kwargs",
             "param_name": "curation.job_kwargs",
             "description": "Per-step SpikeInterface job keyword arguments. Keys set here override global_job_kwargs; leave empty to inherit them. (JSON object)",
@@ -1161,6 +1275,7 @@
         },
         {
             "id": "b9ff34b30cfdf206",
+            "category": "curation",
             "name": "curation.qc_thresholds",
             "param_name": "curation.qc_thresholds",
             "description": "Threshold-based quality metric filters. Keys are metric names; values are objects with 'greater' and/or 'less' bounds. (JSON object)",
@@ -1170,6 +1285,7 @@
         },
         {
             "id": "b578c779feb35403",
+            "category": "curation",
             "name": "curation.unitrefine.noise_neural_classifier",
             "param_name": "curation.unitrefine.noise_neural_classifier",
             "description": "Hugging Face model path for classifying units as noise vs neural.",
@@ -1179,6 +1295,7 @@
         },
         {
             "id": "c7361bd544a111be",
+            "category": "curation",
             "name": "curation.unitrefine.sua_mua_classifier",
             "param_name": "curation.unitrefine.sua_mua_classifier",
             "description": "Hugging Face model path for classifying neural units as single-unit (SUA) vs multi-unit (MUA).",
@@ -1188,6 +1305,7 @@
         },
         {
             "id": "22d02edbdbcbcbee",
+            "category": "curation",
             "name": "curation.bombcell.noise",
             "param_name": "curation.bombcell.noise",
             "description": "Thresholds for noise unit classification. (JSON object)",
@@ -1197,6 +1315,7 @@
         },
         {
             "id": "8944436c2f9d5dc6",
+            "category": "curation",
             "name": "curation.bombcell.mua",
             "param_name": "curation.bombcell.mua",
             "description": "Thresholds for multi-unit activity (MUA) classification. (JSON object)",
@@ -1206,6 +1325,7 @@
         },
         {
             "id": "0fc7f823467cf265",
+            "category": "curation",
             "name": "curation.bombcell.non-somatic",
             "param_name": "curation.bombcell.non-somatic",
             "description": "Thresholds for non-somatic unit classification. (JSON object)",
@@ -1215,6 +1335,7 @@
         },
         {
             "id": "f3c3986f7b1b9a77",
+            "category": "curation",
             "name": "curation.noise_strategy",
             "param_name": "curation.noise_strategy",
             "description": "Strategy for labeling noise units: bombcell, unitrefine, or both combined.",
@@ -1229,6 +1350,7 @@
         },
         {
             "id": "dbb4cc2f2d254fc2",
+            "category": "curation",
             "name": "curation.slay.template_similarity.template_diff_thresh",
             "param_name": "curation.slay.template_similarity.template_diff_thresh",
             "description": "Maximum template difference (1 - similarity) for merge candidates.",
@@ -1238,6 +1360,7 @@
         },
         {
             "id": "e1f1b98e78e25339",
+            "category": "curation",
             "name": "curation.slay.slay_score.k1",
             "param_name": "curation.slay.slay_score.k1",
             "description": "SLAY k1 parameter.",
@@ -1247,6 +1370,7 @@
         },
         {
             "id": "3f326cd4b88a0477",
+            "category": "curation",
             "name": "curation.slay.slay_score.k2",
             "param_name": "curation.slay.slay_score.k2",
             "description": "SLAY k2 parameter.",
@@ -1256,6 +1380,7 @@
         },
         {
             "id": "092f77cdaee4d135",
+            "category": "curation",
             "name": "curation.slay.slay_score.slay_threshold",
             "param_name": "curation.slay.slay_score.slay_threshold",
             "description": "SLAY score threshold for merge suggestions.",
@@ -1265,6 +1390,7 @@
         },
         {
             "id": "679f49765e88c1af",
+            "category": "visualization",
             "name": "visualization.job_kwargs",
             "param_name": "visualization.job_kwargs",
             "description": "Per-step SpikeInterface job keyword arguments. Keys set here override global_job_kwargs; leave empty to inherit them. (JSON object)",
@@ -1274,6 +1400,7 @@
         },
         {
             "id": "8fa05fa53ac3fa41",
+            "category": "visualization",
             "name": "visualization.timeseries.n_snippets_per_segment",
             "param_name": "visualization.timeseries.n_snippets_per_segment",
             "description": "Number of timeseries snippets per segment.",
@@ -1283,6 +1410,7 @@
         },
         {
             "id": "255021390c2496e3",
+            "category": "visualization",
             "name": "visualization.timeseries.snippet_duration_s",
             "param_name": "visualization.timeseries.snippet_duration_s",
             "description": "Duration of each snippet in seconds.",
@@ -1292,6 +1420,7 @@
         },
         {
             "id": "7a3d8cbcc88613ae",
+            "category": "visualization",
             "name": "visualization.drift.detection.peak_sign",
             "param_name": "visualization.drift.detection.peak_sign",
             "description": "Sign of the peak to detect.",
@@ -1306,6 +1435,7 @@
         },
         {
             "id": "171df9100270320f",
+            "category": "visualization",
             "name": "visualization.drift.detection.detect_threshold",
             "param_name": "visualization.drift.detection.detect_threshold",
             "description": "Detection threshold in MAD units.",
@@ -1315,6 +1445,7 @@
         },
         {
             "id": "4afae0e3b868035c",
+            "category": "visualization",
             "name": "visualization.drift.detection.exclude_sweep_ms",
             "param_name": "visualization.drift.detection.exclude_sweep_ms",
             "description": "Exclusion sweep window in milliseconds.",
@@ -1324,6 +1455,7 @@
         },
         {
             "id": "df3d0561cc0072b4",
+            "category": "visualization",
             "name": "visualization.drift.localization.ms_before",
             "param_name": "visualization.drift.localization.ms_before",
             "description": "Time before peak in milliseconds.",
@@ -1333,6 +1465,7 @@
         },
         {
             "id": "dcc91b839e86fa68",
+            "category": "visualization",
             "name": "visualization.drift.localization.ms_after",
             "param_name": "visualization.drift.localization.ms_after",
             "description": "Time after peak in milliseconds.",
@@ -1342,6 +1475,7 @@
         },
         {
             "id": "28176ff823518ea3",
+            "category": "visualization",
             "name": "visualization.drift.localization.radius_um",
             "param_name": "visualization.drift.localization.radius_um",
             "description": "Localization radius in micrometers.",
@@ -1351,6 +1485,7 @@
         },
         {
             "id": "1aac9f5ab885ae10",
+            "category": "visualization",
             "name": "visualization.drift.n_skip",
             "param_name": "visualization.drift.n_skip",
             "description": "Number of spikes to skip for plotting (subsampling factor).",
@@ -1360,6 +1495,7 @@
         },
         {
             "id": "871938e3e6475049",
+            "category": "visualization",
             "name": "visualization.drift.alpha",
             "param_name": "visualization.drift.alpha",
             "description": "Transparency (alpha) for scatter plot points.",
@@ -1369,6 +1505,7 @@
         },
         {
             "id": "349f2ecd75950949",
+            "category": "visualization",
             "name": "visualization.drift.vmin",
             "param_name": "visualization.drift.vmin",
             "description": "Minimum value for colormap.",
@@ -1378,6 +1515,7 @@
         },
         {
             "id": "ef7b2f09c4ec0db9",
+            "category": "visualization",
             "name": "visualization.drift.vmax",
             "param_name": "visualization.drift.vmax",
             "description": "Maximum value for colormap.",
@@ -1387,6 +1525,7 @@
         },
         {
             "id": "bc00abd502ff587f",
+            "category": "visualization",
             "name": "visualization.drift.cmap",
             "param_name": "visualization.drift.cmap",
             "description": "Matplotlib colormap name.",
@@ -1396,6 +1535,7 @@
         },
         {
             "id": "60b7f214f6456855",
+            "category": "visualization",
             "name": "visualization.drift.figsize",
             "param_name": "visualization.drift.figsize",
             "description": "Figure size as [width, height] in inches. (comma-separated list)",
@@ -1405,6 +1545,7 @@
         },
         {
             "id": "5926622a2cf9ff82",
+            "category": "visualization",
             "name": "visualization.motion.cmap",
             "param_name": "visualization.motion.cmap",
             "description": "Matplotlib colormap name.",
@@ -1414,6 +1555,7 @@
         },
         {
             "id": "ebdf8beddc13676f",
+            "category": "visualization",
             "name": "visualization.motion.scatter_decimate",
             "param_name": "visualization.motion.scatter_decimate",
             "description": "Decimation factor for scatter plot.",
@@ -1423,6 +1565,7 @@
         },
         {
             "id": "0fd241fb100cad71",
+            "category": "visualization",
             "name": "visualization.motion.figsize",
             "param_name": "visualization.motion.figsize",
             "description": "Figure size as [width, height] in inches. (comma-separated list)",
@@ -1432,6 +1575,7 @@
         },
         {
             "id": "5ece30545f235302",
+            "category": "results_collector",
             "name": "results_collector.process_name",
             "param_name": "results_collector.process_name",
             "description": "Name of the process to create derived data_description files.",
@@ -1441,6 +1585,7 @@
         },
         {
             "id": "1491bc411431743a",
+            "category": "nwb_ecephys",
             "name": "nwb_ecephys.backend",
             "param_name": "nwb_ecephys.backend",
             "description": "Backend to use for NWB file writing.",
@@ -1454,6 +1599,7 @@
         },
         {
             "id": "13844cd0ae95872c",
+            "category": "nwb_ecephys",
             "name": "nwb_ecephys.stub",
             "param_name": "nwb_ecephys.stub",
             "description": "Whether to create a stub NWB file (truncated, for testing).",
@@ -1467,6 +1613,7 @@
         },
         {
             "id": "a160fa4a4b1c6986",
+            "category": "nwb_ecephys",
             "name": "nwb_ecephys.stub_seconds",
             "param_name": "nwb_ecephys.stub_seconds",
             "description": "Duration in seconds for the stub NWB file.",
@@ -1476,6 +1623,7 @@
         },
         {
             "id": "13afc644a1522252",
+            "category": "nwb_ecephys",
             "name": "nwb_ecephys.write_lfp",
             "param_name": "nwb_ecephys.write_lfp",
             "description": "Whether to write LFP electrical series.",
@@ -1489,6 +1637,7 @@
         },
         {
             "id": "2518aa9508e82f17",
+            "category": "nwb_ecephys",
             "name": "nwb_ecephys.write_raw",
             "param_name": "nwb_ecephys.write_raw",
             "description": "Whether to write RAW electrical series.",
@@ -1502,6 +1651,7 @@
         },
         {
             "id": "91964d766ba19c08",
+            "category": "nwb_ecephys",
             "name": "nwb_ecephys.lfp_temporal_factor",
             "param_name": "nwb_ecephys.lfp_temporal_factor",
             "description": "Temporal subsampling factor for LFP.",
@@ -1511,6 +1661,7 @@
         },
         {
             "id": "d6107437de1367aa",
+            "category": "nwb_ecephys",
             "name": "nwb_ecephys.lfp_spatial_factor",
             "param_name": "nwb_ecephys.lfp_spatial_factor",
             "description": "Spatial subsampling factor for LFP.",
@@ -1520,6 +1671,7 @@
         },
         {
             "id": "7b63ef792cb899c3",
+            "category": "nwb_ecephys",
             "name": "nwb_ecephys.lfp_highpass_freq_min",
             "param_name": "nwb_ecephys.lfp_highpass_freq_min",
             "description": "LFP highpass filter minimum frequency in Hz.",
@@ -1529,6 +1681,7 @@
         },
         {
             "id": "7f6ed219e90282ab",
+            "category": "nwb_units",
             "name": "nwb_units.stub",
             "param_name": "nwb_units.stub",
             "description": "Whether to create a stub NWB file (truncated, for testing).",
@@ -1542,6 +1695,7 @@
         },
         {
             "id": "caf254f69e1fc056",
+            "category": "nwb_units",
             "name": "nwb_units.stub_units",
             "param_name": "nwb_units.stub_units",
             "description": "Number of units for the stub NWB file.",
@@ -1551,6 +1705,7 @@
         },
         {
             "id": "c60406365bbf50dc",
+            "category": "quality_control",
             "name": "quality_control.compute_event_metrics",
             "param_name": "quality_control.compute_event_metrics",
             "description": "Whether to compute event quality control metrics.",
@@ -1564,6 +1719,7 @@
         },
         {
             "id": "28d30fa89849228b",
+            "category": "quality_control",
             "name": "quality_control.min_duration_allow_failed",
             "param_name": "quality_control.min_duration_allow_failed",
             "description": "Minimum duration to allow metric failure in seconds.",
@@ -1573,6 +1729,7 @@
         },
         {
             "id": "f92d07b12450ba65",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.job_kwargs",
             "param_name": "spikesorting.kilosort4.job_kwargs",
             "description": "Per-step SpikeInterface job keyword arguments. Keys set here override global_job_kwargs; leave empty to inherit them. (JSON object)",
@@ -1582,6 +1739,7 @@
         },
         {
             "id": "0adb42d676b3eb10",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.skip_motion_correction",
             "param_name": "spikesorting.kilosort4.skip_motion_correction",
             "description": "Whether to skip the sorter's internal motion correction.",
@@ -1595,6 +1753,7 @@
         },
         {
             "id": "d4a2d79cb0b291d2",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.min_drift_channels",
             "param_name": "spikesorting.kilosort4.min_drift_channels",
             "description": "Minimum number of channels required to enable drift correction.",
@@ -1604,6 +1763,7 @@
         },
         {
             "id": "c02678d5aaa25816",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.raise_if_fails",
             "param_name": "spikesorting.kilosort4.raise_if_fails",
             "description": "Whether to raise an error if spike sorting fails.",
@@ -1617,6 +1777,7 @@
         },
         {
             "id": "333bca9c491e2124",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.clear_cache",
             "param_name": "spikesorting.kilosort4.clear_cache",
             "description": "Whether to force PyTorch memory cleanup between runs.",
@@ -1630,6 +1791,7 @@
         },
         {
             "id": "f8426d732442c0dd",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.batch_size",
             "param_name": "spikesorting.kilosort4.sorter.batch_size",
             "description": "Batch size in samples.",
@@ -1639,6 +1801,7 @@
         },
         {
             "id": "cbb332612224416c",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.nblocks",
             "param_name": "spikesorting.kilosort4.sorter.nblocks",
             "description": "Number of non-rigid blocks for drift correction. 0 disables drift correction.",
@@ -1648,6 +1811,7 @@
         },
         {
             "id": "b2430a94516ea4a3",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.Th_universal",
             "param_name": "spikesorting.kilosort4.sorter.Th_universal",
             "description": "Spike detection threshold (universal templates).",
@@ -1657,6 +1821,7 @@
         },
         {
             "id": "dbd067df00d0c4f4",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.Th_learned",
             "param_name": "spikesorting.kilosort4.sorter.Th_learned",
             "description": "Spike detection threshold (learned templates).",
@@ -1666,6 +1831,7 @@
         },
         {
             "id": "a266f0b3efa9d432",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.do_CAR",
             "param_name": "spikesorting.kilosort4.sorter.do_CAR",
             "description": "Whether to apply common average reference.",
@@ -1679,6 +1845,7 @@
         },
         {
             "id": "cc36629803ceceee",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.invert_sign",
             "param_name": "spikesorting.kilosort4.sorter.invert_sign",
             "description": "Whether to invert the sign of the data.",
@@ -1692,6 +1859,7 @@
         },
         {
             "id": "0390734f63a64bc9",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.nt",
             "param_name": "spikesorting.kilosort4.sorter.nt",
             "description": "Number of temporal samples per waveform.",
@@ -1701,6 +1869,7 @@
         },
         {
             "id": "6450f0a11a57acf9",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.shift",
             "param_name": "spikesorting.kilosort4.sorter.shift",
             "description": "Scalar shift to apply to data. If null, computed automatically. (null: none)",
@@ -1710,6 +1879,7 @@
         },
         {
             "id": "5ebc1380b6173442",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.scale",
             "param_name": "spikesorting.kilosort4.sorter.scale",
             "description": "Scalar scale to apply to data. If null, computed automatically. (null: none)",
@@ -1719,6 +1889,7 @@
         },
         {
             "id": "3c3737635b60bf51",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.artifact_threshold",
             "param_name": "spikesorting.kilosort4.sorter.artifact_threshold",
             "description": "Threshold for artifact removal. If null, no artifact removal. (null: none)",
@@ -1728,6 +1899,7 @@
         },
         {
             "id": "46c500251cee94a0",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.nskip",
             "param_name": "spikesorting.kilosort4.sorter.nskip",
             "description": "Number of batches to skip for drift estimation.",
@@ -1737,6 +1909,7 @@
         },
         {
             "id": "7377bd6de7b606a7",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.whitening_range",
             "param_name": "spikesorting.kilosort4.sorter.whitening_range",
             "description": "Number of channels for whitening.",
@@ -1746,6 +1919,7 @@
         },
         {
             "id": "66e3500ab138d395",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.highpass_cutoff",
             "param_name": "spikesorting.kilosort4.sorter.highpass_cutoff",
             "description": "Highpass filter cutoff frequency in Hz.",
@@ -1755,6 +1929,7 @@
         },
         {
             "id": "102e4ac23ed7d482",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.binning_depth",
             "param_name": "spikesorting.kilosort4.sorter.binning_depth",
             "description": "Bin size in micrometers for drift estimation.",
@@ -1764,6 +1939,7 @@
         },
         {
             "id": "8cfa93fb90a2265e",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.sig_interp",
             "param_name": "spikesorting.kilosort4.sorter.sig_interp",
             "description": "Sigma for interpolation.",
@@ -1773,6 +1949,7 @@
         },
         {
             "id": "ba11a9727a3eb502",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.drift_smoothing",
             "param_name": "spikesorting.kilosort4.sorter.drift_smoothing",
             "description": "Drift smoothing parameters. (comma-separated list)",
@@ -1782,6 +1959,7 @@
         },
         {
             "id": "64078e8010a66f06",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.nt0min",
             "param_name": "spikesorting.kilosort4.sorter.nt0min",
             "description": "Minimum time index for template. If null, computed automatically. (null: none)",
@@ -1791,6 +1969,7 @@
         },
         {
             "id": "2a419946b3dd78c8",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.dmin",
             "param_name": "spikesorting.kilosort4.sorter.dmin",
             "description": "Minimum vertical spacing between channels. If null, computed automatically. (null: none)",
@@ -1800,6 +1979,7 @@
         },
         {
             "id": "27c26639d91193fd",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.dminx",
             "param_name": "spikesorting.kilosort4.sorter.dminx",
             "description": "Minimum horizontal spacing between channels in micrometers.",
@@ -1809,6 +1989,7 @@
         },
         {
             "id": "1637b5b936eb6ce0",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.min_template_size",
             "param_name": "spikesorting.kilosort4.sorter.min_template_size",
             "description": "Minimum template size.",
@@ -1818,6 +1999,7 @@
         },
         {
             "id": "204d99d900d9df98",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.template_sizes",
             "param_name": "spikesorting.kilosort4.sorter.template_sizes",
             "description": "Number of template sizes.",
@@ -1827,6 +2009,7 @@
         },
         {
             "id": "86ed8eba07f8da3a",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.nearest_chans",
             "param_name": "spikesorting.kilosort4.sorter.nearest_chans",
             "description": "Number of nearest channels for template matching.",
@@ -1836,6 +2019,7 @@
         },
         {
             "id": "6fd176cb15923fd7",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.nearest_templates",
             "param_name": "spikesorting.kilosort4.sorter.nearest_templates",
             "description": "Number of nearest templates to consider.",
@@ -1845,6 +2029,7 @@
         },
         {
             "id": "02701b46be5c005c",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.max_channel_distance",
             "param_name": "spikesorting.kilosort4.sorter.max_channel_distance",
             "description": "Maximum channel distance. If null, no limit. (null: none)",
@@ -1854,6 +2039,7 @@
         },
         {
             "id": "cfe68e19dc39bcc5",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.templates_from_data",
             "param_name": "spikesorting.kilosort4.sorter.templates_from_data",
             "description": "Whether to derive templates from data.",
@@ -1867,6 +2053,7 @@
         },
         {
             "id": "2dbf13c500f7af2e",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.n_templates",
             "param_name": "spikesorting.kilosort4.sorter.n_templates",
             "description": "Number of universal templates.",
@@ -1876,6 +2063,7 @@
         },
         {
             "id": "00162f65da32ec94",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.n_pcs",
             "param_name": "spikesorting.kilosort4.sorter.n_pcs",
             "description": "Number of principal components for template features.",
@@ -1885,6 +2073,7 @@
         },
         {
             "id": "61361f3709684582",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.Th_single_ch",
             "param_name": "spikesorting.kilosort4.sorter.Th_single_ch",
             "description": "Threshold for single-channel detection.",
@@ -1894,6 +2083,7 @@
         },
         {
             "id": "da1c16c67dae7e5b",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.acg_threshold",
             "param_name": "spikesorting.kilosort4.sorter.acg_threshold",
             "description": "Auto-correlogram threshold for merging.",
@@ -1903,6 +2093,7 @@
         },
         {
             "id": "3458eed017d39ee2",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.ccg_threshold",
             "param_name": "spikesorting.kilosort4.sorter.ccg_threshold",
             "description": "Cross-correlogram threshold for merging.",
@@ -1912,6 +2103,7 @@
         },
         {
             "id": "73f8ef7ef0ab989c",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.cluster_downsampling",
             "param_name": "spikesorting.kilosort4.sorter.cluster_downsampling",
             "description": "Downsampling factor for clustering.",
@@ -1921,6 +2113,7 @@
         },
         {
             "id": "03fce094aacac4ac",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.x_centers",
             "param_name": "spikesorting.kilosort4.sorter.x_centers",
             "description": "X-centers for non-rigid drift correction. If null, computed automatically. (comma-separated list) (null: none)",
@@ -1930,6 +2123,7 @@
         },
         {
             "id": "f6987ca596cf5207",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.duplicate_spike_ms",
             "param_name": "spikesorting.kilosort4.sorter.duplicate_spike_ms",
             "description": "Time window in milliseconds for duplicate spike removal.",
@@ -1939,6 +2133,7 @@
         },
         {
             "id": "e2b414f368805d9b",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.save_preprocessed_copy",
             "param_name": "spikesorting.kilosort4.sorter.save_preprocessed_copy",
             "description": "Whether to save a copy of the preprocessed data.",
@@ -1952,6 +2147,7 @@
         },
         {
             "id": "37d24c19e91d35f8",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.torch_device",
             "param_name": "spikesorting.kilosort4.sorter.torch_device",
             "description": "PyTorch device to use ('auto', 'cuda', 'cpu').",
@@ -1961,6 +2157,7 @@
         },
         {
             "id": "7e72a37c789db8c3",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.bad_channels",
             "param_name": "spikesorting.kilosort4.sorter.bad_channels",
             "description": "List of bad channel indices. If null, auto-detected. (comma-separated list) (null: none)",
@@ -1970,6 +2167,7 @@
         },
         {
             "id": "70c237ffb85d02ba",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.clear_cache",
             "param_name": "spikesorting.kilosort4.sorter.clear_cache",
             "description": "Whether to clear GPU cache.",
@@ -1983,6 +2181,7 @@
         },
         {
             "id": "361841526ee0cfc6",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.save_extra_vars",
             "param_name": "spikesorting.kilosort4.sorter.save_extra_vars",
             "description": "Whether to save extra variables for debugging.",
@@ -1996,6 +2195,7 @@
         },
         {
             "id": "a8162b4171565fbe",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.do_correction",
             "param_name": "spikesorting.kilosort4.sorter.do_correction",
             "description": "Whether to apply drift correction.",
@@ -2009,6 +2209,7 @@
         },
         {
             "id": "59cb71f57a742b4e",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.keep_good_only",
             "param_name": "spikesorting.kilosort4.sorter.keep_good_only",
             "description": "Whether to keep only 'good' labeled units.",
@@ -2022,6 +2223,7 @@
         },
         {
             "id": "7d20c7a18bf5011a",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.skip_kilosort_preprocessing",
             "param_name": "spikesorting.kilosort4.sorter.skip_kilosort_preprocessing",
             "description": "Whether to skip Kilosort's internal preprocessing.",
@@ -2035,6 +2237,7 @@
         },
         {
             "id": "8e627898a964e096",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.use_binary_file",
             "param_name": "spikesorting.kilosort4.sorter.use_binary_file",
             "description": "Whether to use a binary file. If null, auto-determined. (null: none)",
@@ -2044,6 +2247,7 @@
         },
         {
             "id": "f5723dc296398f2e",
+            "category": "spikesorting_kilosort4",
             "name": "spikesorting.kilosort4.sorter.delete_recording_dat",
             "param_name": "spikesorting.kilosort4.sorter.delete_recording_dat",
             "description": "Whether to delete the recording .dat file after sorting.",
@@ -2057,6 +2261,7 @@
         },
         {
             "id": "5fde8a6fa7980dcd",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.job_kwargs",
             "param_name": "spikesorting.kilosort25.job_kwargs",
             "description": "Per-step SpikeInterface job keyword arguments. Keys set here override global_job_kwargs; leave empty to inherit them. (JSON object)",
@@ -2066,6 +2271,7 @@
         },
         {
             "id": "5fb4dc816b402f98",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.skip_motion_correction",
             "param_name": "spikesorting.kilosort25.skip_motion_correction",
             "description": "Whether to skip the sorter's internal motion correction.",
@@ -2079,6 +2285,7 @@
         },
         {
             "id": "58472cd42dad9c56",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.min_drift_channels",
             "param_name": "spikesorting.kilosort25.min_drift_channels",
             "description": "Minimum number of channels required to enable drift correction.",
@@ -2088,6 +2295,7 @@
         },
         {
             "id": "23711129b2a772c1",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.raise_if_fails",
             "param_name": "spikesorting.kilosort25.raise_if_fails",
             "description": "Whether to raise an error if spike sorting fails.",
@@ -2101,6 +2309,7 @@
         },
         {
             "id": "ff9a9f54c9b81eec",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.sorter.detect_threshold",
             "param_name": "spikesorting.kilosort25.sorter.detect_threshold",
             "description": "Spike detection threshold.",
@@ -2110,6 +2319,7 @@
         },
         {
             "id": "b65ee32227b2b4d1",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.sorter.projection_threshold",
             "param_name": "spikesorting.kilosort25.sorter.projection_threshold",
             "description": "Projection thresholds [initial, final]. (comma-separated list)",
@@ -2119,6 +2329,7 @@
         },
         {
             "id": "4f8c4040834fd327",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.sorter.preclust_threshold",
             "param_name": "spikesorting.kilosort25.sorter.preclust_threshold",
             "description": "Pre-clustering threshold.",
@@ -2128,6 +2339,7 @@
         },
         {
             "id": "a5e6c063b3c009c8",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.sorter.car",
             "param_name": "spikesorting.kilosort25.sorter.car",
             "description": "Whether to apply common average reference.",
@@ -2141,6 +2353,7 @@
         },
         {
             "id": "976c1baf2ad20563",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.sorter.minFR",
             "param_name": "spikesorting.kilosort25.sorter.minFR",
             "description": "Minimum firing rate for a unit.",
@@ -2150,6 +2363,7 @@
         },
         {
             "id": "f0d50b8a19dabf8c",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.sorter.minfr_goodchannels",
             "param_name": "spikesorting.kilosort25.sorter.minfr_goodchannels",
             "description": "Minimum firing rate for good channels.",
@@ -2159,6 +2373,7 @@
         },
         {
             "id": "032375e759e0d535",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.sorter.nblocks",
             "param_name": "spikesorting.kilosort25.sorter.nblocks",
             "description": "Number of non-rigid blocks for drift correction.",
@@ -2168,6 +2383,7 @@
         },
         {
             "id": "e1eed06b76db2f62",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.sorter.sig",
             "param_name": "spikesorting.kilosort25.sorter.sig",
             "description": "Sigma for drift smoothing.",
@@ -2177,6 +2393,7 @@
         },
         {
             "id": "7a6f7aceb4b4c065",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.sorter.freq_min",
             "param_name": "spikesorting.kilosort25.sorter.freq_min",
             "description": "Highpass filter frequency in Hz.",
@@ -2186,6 +2403,7 @@
         },
         {
             "id": "0f85c3839dd0b10d",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.sorter.sigmaMask",
             "param_name": "spikesorting.kilosort25.sorter.sigmaMask",
             "description": "Sigma for channel masking.",
@@ -2195,6 +2413,7 @@
         },
         {
             "id": "c567911ec9c1e5f3",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.sorter.nPCs",
             "param_name": "spikesorting.kilosort25.sorter.nPCs",
             "description": "Number of principal components for features.",
@@ -2204,6 +2423,7 @@
         },
         {
             "id": "1cccfa1c9d2498d5",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.sorter.ntbuff",
             "param_name": "spikesorting.kilosort25.sorter.ntbuff",
             "description": "Buffer size in time samples.",
@@ -2213,6 +2433,7 @@
         },
         {
             "id": "cae01cedd84974f3",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.sorter.nfilt_factor",
             "param_name": "spikesorting.kilosort25.sorter.nfilt_factor",
             "description": "Factor for number of filters (nfilt = nchannels * nfilt_factor).",
@@ -2222,6 +2443,7 @@
         },
         {
             "id": "31ec70df26ed9b64",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.sorter.NT",
             "param_name": "spikesorting.kilosort25.sorter.NT",
             "description": "Batch size in samples. If null, auto-determined. (null: none)",
@@ -2231,6 +2453,7 @@
         },
         {
             "id": "387bec0f8f6025ca",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.sorter.AUCsplit",
             "param_name": "spikesorting.kilosort25.sorter.AUCsplit",
             "description": "AUC threshold for splitting clusters.",
@@ -2240,6 +2463,7 @@
         },
         {
             "id": "da046e1430a962d4",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.sorter.do_correction",
             "param_name": "spikesorting.kilosort25.sorter.do_correction",
             "description": "Whether to apply drift correction.",
@@ -2253,6 +2477,7 @@
         },
         {
             "id": "d92819b84b3f11a5",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.sorter.wave_length",
             "param_name": "spikesorting.kilosort25.sorter.wave_length",
             "description": "Waveform length in samples.",
@@ -2262,6 +2487,7 @@
         },
         {
             "id": "bdd1997ee984a36d",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.sorter.keep_good_only",
             "param_name": "spikesorting.kilosort25.sorter.keep_good_only",
             "description": "Whether to keep only 'good' labeled units.",
@@ -2275,6 +2501,7 @@
         },
         {
             "id": "2e7cfb3c2f28558c",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.sorter.skip_kilosort_preprocessing",
             "param_name": "spikesorting.kilosort25.sorter.skip_kilosort_preprocessing",
             "description": "Whether to skip Kilosort's internal preprocessing.",
@@ -2288,6 +2515,7 @@
         },
         {
             "id": "6acddf812c135d9b",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.sorter.scaleproc",
             "param_name": "spikesorting.kilosort25.sorter.scaleproc",
             "description": "Scaling factor for whitened data. If null, auto-determined. (null: none)",
@@ -2297,6 +2525,7 @@
         },
         {
             "id": "b19cb02bcf748b4a",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.sorter.save_rez_to_mat",
             "param_name": "spikesorting.kilosort25.sorter.save_rez_to_mat",
             "description": "Whether to save rez structure to .mat file.",
@@ -2310,6 +2539,7 @@
         },
         {
             "id": "88da1eb111a7506a",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.sorter.delete_tmp_files",
             "param_name": "spikesorting.kilosort25.sorter.delete_tmp_files",
             "description": "List of temporary file types to delete after sorting. (comma-separated list)",
@@ -2319,6 +2549,7 @@
         },
         {
             "id": "438cc63d6c1693b9",
+            "category": "spikesorting_kilosort25",
             "name": "spikesorting.kilosort25.sorter.delete_recording_dat",
             "param_name": "spikesorting.kilosort25.sorter.delete_recording_dat",
             "description": "Whether to delete the recording .dat file after sorting.",
@@ -2332,6 +2563,7 @@
         },
         {
             "id": "44f3bd6899246042",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.job_kwargs",
             "param_name": "spikesorting.spykingcircus2.job_kwargs",
             "description": "Per-step SpikeInterface job keyword arguments. Keys set here override global_job_kwargs; leave empty to inherit them. (JSON object)",
@@ -2341,6 +2573,7 @@
         },
         {
             "id": "5187a970c3fd3e1d",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.skip_motion_correction",
             "param_name": "spikesorting.spykingcircus2.skip_motion_correction",
             "description": "Whether to skip the sorter's internal motion correction.",
@@ -2354,6 +2587,7 @@
         },
         {
             "id": "b3db6c6f0479e0b6",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.min_drift_channels",
             "param_name": "spikesorting.spykingcircus2.min_drift_channels",
             "description": "Minimum number of channels required to enable drift correction.",
@@ -2363,6 +2597,7 @@
         },
         {
             "id": "06a5db4796160938",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.raise_if_fails",
             "param_name": "spikesorting.spykingcircus2.raise_if_fails",
             "description": "Whether to raise an error if spike sorting fails.",
@@ -2376,6 +2611,7 @@
         },
         {
             "id": "f25de141895c411e",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.general.ms_before",
             "param_name": "spikesorting.spykingcircus2.sorter.general.ms_before",
             "description": "Time in ms before spike peak.",
@@ -2385,6 +2621,7 @@
         },
         {
             "id": "304804dd852eb28a",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.general.ms_after",
             "param_name": "spikesorting.spykingcircus2.sorter.general.ms_after",
             "description": "Time in ms after spike peak.",
@@ -2394,6 +2631,7 @@
         },
         {
             "id": "179b0d335db4bd09",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.general.radius_um",
             "param_name": "spikesorting.spykingcircus2.sorter.general.radius_um",
             "description": "Radius in micrometers.",
@@ -2403,6 +2641,7 @@
         },
         {
             "id": "e6bd89369f76139d",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.filtering.freq_min",
             "param_name": "spikesorting.spykingcircus2.sorter.filtering.freq_min",
             "description": "Minimum frequency in Hz.",
@@ -2412,6 +2651,7 @@
         },
         {
             "id": "f28139e16d15abac",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.filtering.freq_max",
             "param_name": "spikesorting.spykingcircus2.sorter.filtering.freq_max",
             "description": "Maximum frequency in Hz.",
@@ -2421,6 +2661,7 @@
         },
         {
             "id": "3363f8223ce4c70d",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.filtering.ftype",
             "param_name": "spikesorting.spykingcircus2.sorter.filtering.ftype",
             "description": "Filter type.",
@@ -2430,6 +2671,7 @@
         },
         {
             "id": "ad9b619fe13e6a02",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.filtering.filter_order",
             "param_name": "spikesorting.spykingcircus2.sorter.filtering.filter_order",
             "description": "Filter order.",
@@ -2439,6 +2681,7 @@
         },
         {
             "id": "0fb6391c41da422c",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.whitening.mode",
             "param_name": "spikesorting.spykingcircus2.sorter.whitening.mode",
             "description": "Whitening mode.",
@@ -2452,6 +2695,7 @@
         },
         {
             "id": "ee5e90c30a9d2633",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.whitening.regularize",
             "param_name": "spikesorting.spykingcircus2.sorter.whitening.regularize",
             "description": "Whether to regularize the whitening matrix.",
@@ -2465,6 +2709,7 @@
         },
         {
             "id": "6f4ba3dd20a4f090",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.detection.method",
             "param_name": "spikesorting.spykingcircus2.sorter.detection.method",
             "description": "Detection method.",
@@ -2474,6 +2719,7 @@
         },
         {
             "id": "cf9db0d0b8179d2a",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.detection.method_kwargs.peak_sign",
             "param_name": "spikesorting.spykingcircus2.sorter.detection.method_kwargs.peak_sign",
             "description": "Sign of the peak to detect.",
@@ -2488,6 +2734,7 @@
         },
         {
             "id": "79892fb20a0aebe6",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.detection.method_kwargs.detect_threshold",
             "param_name": "spikesorting.spykingcircus2.sorter.detection.method_kwargs.detect_threshold",
             "description": "Detection threshold.",
@@ -2497,6 +2744,7 @@
         },
         {
             "id": "cfac6a162302b239",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.detection.pipeline_kwargs",
             "param_name": "spikesorting.spykingcircus2.sorter.detection.pipeline_kwargs",
             "description": "Pipeline keyword arguments. (JSON object)",
@@ -2506,6 +2754,7 @@
         },
         {
             "id": "956f5d25ea3b6ff8",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.selection.method",
             "param_name": "spikesorting.spykingcircus2.sorter.selection.method",
             "description": "Selection method.",
@@ -2515,6 +2764,7 @@
         },
         {
             "id": "30a8da23e2afd3b5",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.selection.method_kwargs.n_peaks_per_channel",
             "param_name": "spikesorting.spykingcircus2.sorter.selection.method_kwargs.n_peaks_per_channel",
             "description": "Number of peaks per channel.",
@@ -2524,6 +2774,7 @@
         },
         {
             "id": "8b2fe2829564c0e8",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.selection.method_kwargs.min_n_peaks",
             "param_name": "spikesorting.spykingcircus2.sorter.selection.method_kwargs.min_n_peaks",
             "description": "Minimum total number of peaks.",
@@ -2533,6 +2784,7 @@
         },
         {
             "id": "b85874286ffd9bbc",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.selection.method_kwargs.select_per_channel",
             "param_name": "spikesorting.spykingcircus2.sorter.selection.method_kwargs.select_per_channel",
             "description": "Whether to select per channel.",
@@ -2546,6 +2798,7 @@
         },
         {
             "id": "b25a7ef4de661914",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.apply_motion_correction",
             "param_name": "spikesorting.spykingcircus2.sorter.apply_motion_correction",
             "description": "Whether to apply internal motion correction.",
@@ -2559,6 +2812,7 @@
         },
         {
             "id": "f682a911bd4d026b",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.motion_correction.preset",
             "param_name": "spikesorting.spykingcircus2.sorter.motion_correction.preset",
             "description": "Motion correction preset.",
@@ -2568,6 +2822,7 @@
         },
         {
             "id": "2e769b8b573810f0",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.merging.max_distance_um",
             "param_name": "spikesorting.spykingcircus2.sorter.merging.max_distance_um",
             "description": "Maximum distance in micrometers for merging.",
@@ -2577,6 +2832,7 @@
         },
         {
             "id": "f7e87e9787b37aad",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.clustering.method",
             "param_name": "spikesorting.spykingcircus2.sorter.clustering.method",
             "description": "Clustering method.",
@@ -2586,6 +2842,7 @@
         },
         {
             "id": "2828543f008ac040",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.clustering.method_kwargs",
             "param_name": "spikesorting.spykingcircus2.sorter.clustering.method_kwargs",
             "description": "Keyword arguments for the clustering method. (JSON object)",
@@ -2595,6 +2852,7 @@
         },
         {
             "id": "857e431a625ea96d",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.cleaning.min_snr",
             "param_name": "spikesorting.spykingcircus2.sorter.cleaning.min_snr",
             "description": "Minimum SNR for a cluster.",
@@ -2604,6 +2862,7 @@
         },
         {
             "id": "3fc59655afde3969",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.cleaning.max_jitter_ms",
             "param_name": "spikesorting.spykingcircus2.sorter.cleaning.max_jitter_ms",
             "description": "Maximum jitter in milliseconds.",
@@ -2613,6 +2872,7 @@
         },
         {
             "id": "cf4d3f064836cab9",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.cleaning.sparsify_threshold",
             "param_name": "spikesorting.spykingcircus2.sorter.cleaning.sparsify_threshold",
             "description": "Threshold for sparsification. If null, no sparsification. (null: none)",
@@ -2622,6 +2882,7 @@
         },
         {
             "id": "4e7edb3311f70821",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.cleaning.mean_sd_ratio_threshold",
             "param_name": "spikesorting.spykingcircus2.sorter.cleaning.mean_sd_ratio_threshold",
             "description": "Threshold on the mean-to-standard-deviation ratio for a cluster.",
@@ -2631,6 +2892,7 @@
         },
         {
             "id": "72574fb435632b3f",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.min_firing_rate",
             "param_name": "spikesorting.spykingcircus2.sorter.min_firing_rate",
             "description": "Minimum firing rate in Hz to keep a unit.",
@@ -2640,6 +2902,7 @@
         },
         {
             "id": "02c83d8114f39ea3",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.matching.method",
             "param_name": "spikesorting.spykingcircus2.sorter.matching.method",
             "description": "Matching method.",
@@ -2649,6 +2912,7 @@
         },
         {
             "id": "3f8bfb7011499345",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.matching.method_kwargs",
             "param_name": "spikesorting.spykingcircus2.sorter.matching.method_kwargs",
             "description": "Keyword arguments for the matching method. (JSON object)",
@@ -2658,6 +2922,7 @@
         },
         {
             "id": "9203eecdf364a9b5",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.matching.pipeline_kwargs",
             "param_name": "spikesorting.spykingcircus2.sorter.matching.pipeline_kwargs",
             "description": "Pipeline keyword arguments. (JSON object)",
@@ -2667,6 +2932,7 @@
         },
         {
             "id": "c5dedf30091b5254",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.apply_preprocessing",
             "param_name": "spikesorting.spykingcircus2.sorter.apply_preprocessing",
             "description": "Whether to apply internal preprocessing.",
@@ -2680,6 +2946,7 @@
         },
         {
             "id": "45fd1940986bae89",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.apply_whitening",
             "param_name": "spikesorting.spykingcircus2.sorter.apply_whitening",
             "description": "Whether to apply whitening.",
@@ -2693,6 +2960,7 @@
         },
         {
             "id": "c63aa1974ae80bde",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.cache_preprocessing.mode",
             "param_name": "spikesorting.spykingcircus2.sorter.cache_preprocessing.mode",
             "description": "Caching mode.",
@@ -2707,6 +2975,7 @@
         },
         {
             "id": "ae86f041368b5440",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.chunk_preprocessing.memory_limit",
             "param_name": "spikesorting.spykingcircus2.sorter.chunk_preprocessing.memory_limit",
             "description": "Memory limit. If null, auto-determined. (null: none)",
@@ -2716,6 +2985,7 @@
         },
         {
             "id": "755962ca336d6091",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.multi_units_only",
             "param_name": "spikesorting.spykingcircus2.sorter.multi_units_only",
             "description": "Whether to only detect multi-unit activity.",
@@ -2729,6 +2999,7 @@
         },
         {
             "id": "d89776299b314d36",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.job_kwargs",
             "param_name": "spikesorting.spykingcircus2.sorter.job_kwargs",
             "description": "Additional job keyword arguments for SpykingCircus2. (JSON object)",
@@ -2738,6 +3009,7 @@
         },
         {
             "id": "948106b0de49fcad",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.seed",
             "param_name": "spikesorting.spykingcircus2.sorter.seed",
             "description": "Random seed for reproducibility.",
@@ -2747,6 +3019,7 @@
         },
         {
             "id": "ff90fa58ab0128d4",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.deterministic_peaks_detection",
             "param_name": "spikesorting.spykingcircus2.sorter.deterministic_peaks_detection",
             "description": "Whether to use deterministic peak detection.",
@@ -2760,6 +3033,7 @@
         },
         {
             "id": "c65fc50908ecce22",
+            "category": "spikesorting_spykingcircus2",
             "name": "spikesorting.spykingcircus2.sorter.debug",
             "param_name": "spikesorting.spykingcircus2.sorter.debug",
             "description": "Whether to enable debug mode.",
@@ -2773,6 +3047,7 @@
         },
         {
             "id": "829b67c31afe2ee6",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.job_kwargs",
             "param_name": "spikesorting.lupin.job_kwargs",
             "description": "Per-step SpikeInterface job keyword arguments. Keys set here override global_job_kwargs; leave empty to inherit them. (JSON object)",
@@ -2782,6 +3057,7 @@
         },
         {
             "id": "b5d110b2c954dbbd",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.skip_motion_correction",
             "param_name": "spikesorting.lupin.skip_motion_correction",
             "description": "Whether to skip the sorter's internal motion correction.",
@@ -2795,6 +3071,7 @@
         },
         {
             "id": "232fc4204d360562",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.min_drift_channels",
             "param_name": "spikesorting.lupin.min_drift_channels",
             "description": "Minimum number of channels required to enable drift correction.",
@@ -2804,6 +3081,7 @@
         },
         {
             "id": "c1bfa814ada92358",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.raise_if_fails",
             "param_name": "spikesorting.lupin.raise_if_fails",
             "description": "Whether to raise an error if spike sorting fails.",
@@ -2817,6 +3095,7 @@
         },
         {
             "id": "5ab8ffe0e33424bd",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.apply_preprocessing",
             "param_name": "spikesorting.lupin.sorter.apply_preprocessing",
             "description": "Whether to apply internal preprocessing.",
@@ -2830,6 +3109,7 @@
         },
         {
             "id": "9093d2f51b7269cc",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.preprocessing_dict",
             "param_name": "spikesorting.lupin.sorter.preprocessing_dict",
             "description": "Custom preprocessing pipeline configuration. (JSON object)",
@@ -2839,6 +3119,7 @@
         },
         {
             "id": "4c9414e5770f1b14",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.apply_motion_correction",
             "param_name": "spikesorting.lupin.sorter.apply_motion_correction",
             "description": "Whether to apply motion correction.",
@@ -2852,6 +3133,7 @@
         },
         {
             "id": "26a62c73236e218b",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.motion_correction_preset",
             "param_name": "spikesorting.lupin.sorter.motion_correction_preset",
             "description": "Motion correction preset.",
@@ -2861,6 +3143,7 @@
         },
         {
             "id": "30dd6df61497e72c",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.clustering_ms_before",
             "param_name": "spikesorting.lupin.sorter.clustering_ms_before",
             "description": "Time in ms before spike peak for clustering.",
@@ -2870,6 +3153,7 @@
         },
         {
             "id": "0deb95b1c3aa3b95",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.clustering_ms_after",
             "param_name": "spikesorting.lupin.sorter.clustering_ms_after",
             "description": "Time in ms after spike peak for clustering.",
@@ -2879,6 +3163,7 @@
         },
         {
             "id": "e2d9d1dee9434010",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.whitening_radius_um",
             "param_name": "spikesorting.lupin.sorter.whitening_radius_um",
             "description": "Radius in micrometers for whitening.",
@@ -2888,6 +3173,7 @@
         },
         {
             "id": "ce7e15e16183eb50",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.detection_radius_um",
             "param_name": "spikesorting.lupin.sorter.detection_radius_um",
             "description": "Radius in micrometers for spike detection.",
@@ -2897,6 +3183,7 @@
         },
         {
             "id": "a9a0263d2bfcb91e",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.features_radius_um",
             "param_name": "spikesorting.lupin.sorter.features_radius_um",
             "description": "Radius in micrometers for feature extraction.",
@@ -2906,6 +3193,7 @@
         },
         {
             "id": "6f2205f2ce5495db",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.split_radius_um",
             "param_name": "spikesorting.lupin.sorter.split_radius_um",
             "description": "Radius in micrometers for cluster splitting.",
@@ -2915,6 +3203,7 @@
         },
         {
             "id": "328e6abe2534eb56",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.template_radius_um",
             "param_name": "spikesorting.lupin.sorter.template_radius_um",
             "description": "Radius in micrometers for template computation.",
@@ -2924,6 +3213,7 @@
         },
         {
             "id": "aa3e57344e041e10",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.freq_min",
             "param_name": "spikesorting.lupin.sorter.freq_min",
             "description": "Minimum frequency in Hz for bandpass filter.",
@@ -2933,6 +3223,7 @@
         },
         {
             "id": "8835c399f68c354e",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.freq_max",
             "param_name": "spikesorting.lupin.sorter.freq_max",
             "description": "Maximum frequency in Hz for bandpass filter.",
@@ -2942,6 +3233,7 @@
         },
         {
             "id": "02bfb76cb6ac64b2",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.cache_preprocessing_mode",
             "param_name": "spikesorting.lupin.sorter.cache_preprocessing_mode",
             "description": "Caching mode for preprocessing.",
@@ -2956,6 +3248,7 @@
         },
         {
             "id": "0bab09186f7fd158",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.peak_sign",
             "param_name": "spikesorting.lupin.sorter.peak_sign",
             "description": "Sign of the peak to detect.",
@@ -2970,6 +3263,7 @@
         },
         {
             "id": "807c04a1ef4139c6",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.detect_threshold",
             "param_name": "spikesorting.lupin.sorter.detect_threshold",
             "description": "Spike detection threshold.",
@@ -2979,6 +3273,7 @@
         },
         {
             "id": "647d93354969fd0f",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.n_peaks_per_channel",
             "param_name": "spikesorting.lupin.sorter.n_peaks_per_channel",
             "description": "Number of peaks per channel for spike selection.",
@@ -2988,6 +3283,7 @@
         },
         {
             "id": "2a8e28c66ee56c71",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.n_svd_components_per_channel",
             "param_name": "spikesorting.lupin.sorter.n_svd_components_per_channel",
             "description": "Number of SVD components per channel.",
@@ -2997,6 +3293,7 @@
         },
         {
             "id": "d00849b5622d69bd",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.n_pca_features",
             "param_name": "spikesorting.lupin.sorter.n_pca_features",
             "description": "Number of PCA features for clustering.",
@@ -3006,6 +3303,7 @@
         },
         {
             "id": "e69989131b9da9f7",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.clustering_recursive_depth",
             "param_name": "spikesorting.lupin.sorter.clustering_recursive_depth",
             "description": "Recursive depth for clustering.",
@@ -3015,6 +3313,7 @@
         },
         {
             "id": "c972dbe3f69ed42b",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.ms_before",
             "param_name": "spikesorting.lupin.sorter.ms_before",
             "description": "Time in ms before spike peak for template extraction.",
@@ -3024,6 +3323,7 @@
         },
         {
             "id": "cee6439a14b0ef77",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.ms_after",
             "param_name": "spikesorting.lupin.sorter.ms_after",
             "description": "Time in ms after spike peak for template extraction.",
@@ -3033,6 +3333,7 @@
         },
         {
             "id": "091ddb728e3a54ba",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.template_sparsify_threshold",
             "param_name": "spikesorting.lupin.sorter.template_sparsify_threshold",
             "description": "Threshold for template sparsification.",
@@ -3042,6 +3343,7 @@
         },
         {
             "id": "935c1435aad1049f",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.template_min_snr_ptp",
             "param_name": "spikesorting.lupin.sorter.template_min_snr_ptp",
             "description": "Minimum peak-to-peak SNR for template acceptance.",
@@ -3051,6 +3353,7 @@
         },
         {
             "id": "3f4db6855fc1e1f3",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.template_max_jitter_ms",
             "param_name": "spikesorting.lupin.sorter.template_max_jitter_ms",
             "description": "Maximum jitter in milliseconds for template acceptance.",
@@ -3060,6 +3363,7 @@
         },
         {
             "id": "13c57ac978e8069b",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.template_matching_engine",
             "param_name": "spikesorting.lupin.sorter.template_matching_engine",
             "description": "Template matching engine.",
@@ -3069,6 +3373,7 @@
         },
         {
             "id": "9f2e58b455822458",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.min_firing_rate",
             "param_name": "spikesorting.lupin.sorter.min_firing_rate",
             "description": "Minimum firing rate in Hz to keep a unit.",
@@ -3078,6 +3383,7 @@
         },
         {
             "id": "8d1764a8c7c59416",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.gather_mode",
             "param_name": "spikesorting.lupin.sorter.gather_mode",
             "description": "Mode for gathering results.",
@@ -3091,6 +3397,7 @@
         },
         {
             "id": "001d500babf80a35",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.job_kwargs",
             "param_name": "spikesorting.lupin.sorter.job_kwargs",
             "description": "Additional job keyword arguments for Lupin. (JSON object)",
@@ -3100,6 +3407,7 @@
         },
         {
             "id": "57958ffbc67bd7c8",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.seed",
             "param_name": "spikesorting.lupin.sorter.seed",
             "description": "Random seed for reproducibility. If null, no seed is set. (null: none)",
@@ -3109,6 +3417,7 @@
         },
         {
             "id": "03d915843f35ac87",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.save_array",
             "param_name": "spikesorting.lupin.sorter.save_array",
             "description": "Whether to save intermediate arrays.",
@@ -3122,6 +3431,7 @@
         },
         {
             "id": "a36e0334ca85e59d",
+            "category": "spikesorting_lupin",
             "name": "spikesorting.lupin.sorter.debug",
             "param_name": "spikesorting.lupin.sorter.debug",
             "description": "Whether to enable debug mode.",
@@ -3135,6 +3445,7 @@
         },
         {
             "id": "59fdbefa429f7575",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.job_kwargs",
             "param_name": "spikesorting.dartsort.job_kwargs",
             "description": "Per-step SpikeInterface job keyword arguments. Keys set here override global_job_kwargs; leave empty to inherit them. (JSON object)",
@@ -3144,6 +3455,7 @@
         },
         {
             "id": "177722f542339be3",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.skip_motion_correction",
             "param_name": "spikesorting.dartsort.skip_motion_correction",
             "description": "Whether to skip the sorter's internal motion correction.",
@@ -3157,6 +3469,7 @@
         },
         {
             "id": "7eb4f452f6745279",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.min_drift_channels",
             "param_name": "spikesorting.dartsort.min_drift_channels",
             "description": "Minimum number of channels required to enable drift correction.",
@@ -3166,6 +3479,7 @@
         },
         {
             "id": "de6e4463434dfba9",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.raise_if_fails",
             "param_name": "spikesorting.dartsort.raise_if_fails",
             "description": "Whether to raise an error if spike sorting fails.",
@@ -3179,6 +3493,7 @@
         },
         {
             "id": "e78a97c611c904c2",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.use_preprocessing_motion",
             "param_name": "spikesorting.dartsort.use_preprocessing_motion",
             "description": "Whether to use the motion estimated by the preprocessing step.",
@@ -3192,6 +3507,7 @@
         },
         {
             "id": "658313f4d2e68a02",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.do_motion_estimation",
             "param_name": "spikesorting.dartsort.sorter.do_motion_estimation",
             "description": "Whether to estimate motion (drift) before sorting.",
@@ -3205,6 +3521,7 @@
         },
         {
             "id": "2280d824864f806d",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.already_preprocessed",
             "param_name": "spikesorting.dartsort.sorter.already_preprocessed",
             "description": "Whether the recording is already preprocessed (e.g. \"assume_yes_if_float\").",
@@ -3214,6 +3531,7 @@
         },
         {
             "id": "a4329d0d681e9eec",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.preprocessing",
             "param_name": "spikesorting.dartsort.sorter.preprocessing",
             "description": "Preprocessing applied by DARTsort (e.g. \"standardize\").",
@@ -3223,6 +3541,7 @@
         },
         {
             "id": "f563a0535ef12fb3",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.preprocessing_dtype",
             "param_name": "spikesorting.dartsort.sorter.preprocessing_dtype",
             "description": "Data type used for preprocessed data.",
@@ -3232,6 +3551,7 @@
         },
         {
             "id": "2680a91889d63d12",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.subsampling_spikes_per_channel",
             "param_name": "spikesorting.dartsort.sorter.subsampling_spikes_per_channel",
             "description": "Maximum number of spikes per channel used for subsampling.",
@@ -3241,6 +3561,7 @@
         },
         {
             "id": "e2944b9cb4705436",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.subsampling_presence",
             "param_name": "spikesorting.dartsort.sorter.subsampling_presence",
             "description": "Minimum presence fraction for subsampled spikes.",
@@ -3250,6 +3571,7 @@
         },
         {
             "id": "b56910023fb5b62e",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.matching_iterations",
             "param_name": "spikesorting.dartsort.sorter.matching_iterations",
             "description": "Number of template matching iterations.",
@@ -3259,6 +3581,7 @@
         },
         {
             "id": "dbf182a846637dae",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.dredge_only",
             "param_name": "spikesorting.dartsort.sorter.dredge_only",
             "description": "Whether to only run motion estimation (DREDge) and skip sorting.",
@@ -3272,6 +3595,7 @@
         },
         {
             "id": "8599f55213e073e1",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.n_jobs_cpu",
             "param_name": "spikesorting.dartsort.sorter.n_jobs_cpu",
             "description": "Number of CPU jobs. 0 uses the default.",
@@ -3281,6 +3605,7 @@
         },
         {
             "id": "41c6b557544de132",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.n_jobs_gpu",
             "param_name": "spikesorting.dartsort.sorter.n_jobs_gpu",
             "description": "Number of GPU jobs. 0 uses the default.",
@@ -3290,6 +3615,7 @@
         },
         {
             "id": "9081c3612aefd5cc",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.motion_n_jobs_gpu",
             "param_name": "spikesorting.dartsort.sorter.motion_n_jobs_gpu",
             "description": "Number of GPU jobs for motion estimation.",
@@ -3299,6 +3625,7 @@
         },
         {
             "id": "e0919cb9caa9979b",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.n_jobs_small",
             "param_name": "spikesorting.dartsort.sorter.n_jobs_small",
             "description": "Number of jobs for small CPU tasks. Negative values count from the number of CPUs.",
@@ -3308,6 +3635,7 @@
         },
         {
             "id": "b730c6aa1d94a988",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.n_jobs_small_gpu",
             "param_name": "spikesorting.dartsort.sorter.n_jobs_small_gpu",
             "description": "Number of jobs for small GPU tasks.",
@@ -3317,6 +3645,7 @@
         },
         {
             "id": "98d628708d06567b",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.device",
             "param_name": "spikesorting.dartsort.sorter.device",
             "description": "Torch device (e.g. \"cuda\"). If null, auto-selected. (null: none)",
@@ -3326,6 +3655,7 @@
         },
         {
             "id": "bedc889d9a47e453",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.executor",
             "param_name": "spikesorting.dartsort.sorter.executor",
             "description": "Executor type used for parallelism.",
@@ -3335,6 +3665,7 @@
         },
         {
             "id": "0abf8b51bc113568",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.chunk_length_samples",
             "param_name": "spikesorting.dartsort.sorter.chunk_length_samples",
             "description": "Chunk length in samples.",
@@ -3344,6 +3675,7 @@
         },
         {
             "id": "ce12e61e27f57781",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.work_in_tmpdir",
             "param_name": "spikesorting.dartsort.sorter.work_in_tmpdir",
             "description": "Whether to work in a temporary directory.",
@@ -3357,6 +3689,7 @@
         },
         {
             "id": "a31b6798cd70d2b1",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.copy_recording_to_tmpdir",
             "param_name": "spikesorting.dartsort.sorter.copy_recording_to_tmpdir",
             "description": "Whether to copy the recording to the temporary directory (e.g. \"no\").",
@@ -3366,6 +3699,7 @@
         },
         {
             "id": "e79964f8c0136c3a",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.workdir_copier",
             "param_name": "spikesorting.dartsort.sorter.workdir_copier",
             "description": "Method used to copy files to the working directory.",
@@ -3375,6 +3709,7 @@
         },
         {
             "id": "1564cb6bbfd2c5e0",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.workdir_follow_symlinks",
             "param_name": "spikesorting.dartsort.sorter.workdir_follow_symlinks",
             "description": "Whether to follow symlinks when copying to the working directory.",
@@ -3388,6 +3723,7 @@
         },
         {
             "id": "5fa2adb47179bedd",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.tmpdir_parent",
             "param_name": "spikesorting.dartsort.sorter.tmpdir_parent",
             "description": "Parent directory for temporary files.",
@@ -3397,6 +3733,7 @@
         },
         {
             "id": "b4706f7a1f8a58fc",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.save_intermediates",
             "param_name": "spikesorting.dartsort.sorter.save_intermediates",
             "description": "Whether to save intermediate results.",
@@ -3410,6 +3747,7 @@
         },
         {
             "id": "13d36d5059e00ca4",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.save_final_features",
             "param_name": "spikesorting.dartsort.sorter.save_final_features",
             "description": "Whether to save final features.",
@@ -3423,6 +3761,7 @@
         },
         {
             "id": "df744fcfd635e0da",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.ms_before",
             "param_name": "spikesorting.dartsort.sorter.ms_before",
             "description": "Waveform window before the peak (ms).",
@@ -3432,6 +3771,7 @@
         },
         {
             "id": "b930becdf2d14727",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.ms_after",
             "param_name": "spikesorting.dartsort.sorter.ms_after",
             "description": "Waveform window after the peak (ms).",
@@ -3441,6 +3781,7 @@
         },
         {
             "id": "9244fb1f8660d44c",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.alignment_ms",
             "param_name": "spikesorting.dartsort.sorter.alignment_ms",
             "description": "Alignment window (ms).",
@@ -3450,6 +3791,7 @@
         },
         {
             "id": "370fdff6a0797065",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.deduplication_ms",
             "param_name": "spikesorting.dartsort.sorter.deduplication_ms",
             "description": "Deduplication window (ms).",
@@ -3459,6 +3801,7 @@
         },
         {
             "id": "06bc314bab098fa0",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.peak_sign",
             "param_name": "spikesorting.dartsort.sorter.peak_sign",
             "description": "Sign of the peaks to detect.",
@@ -3473,6 +3816,7 @@
         },
         {
             "id": "dd9641708300edc5",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.voltage_threshold",
             "param_name": "spikesorting.dartsort.sorter.voltage_threshold",
             "description": "Detection threshold for subtraction.",
@@ -3482,6 +3826,7 @@
         },
         {
             "id": "9252019ee52db095",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.matching_threshold",
             "param_name": "spikesorting.dartsort.sorter.matching_threshold",
             "description": "Detection threshold for template matching.",
@@ -3491,6 +3836,7 @@
         },
         {
             "id": "3f079b92f8428dc2",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.initial_threshold",
             "param_name": "spikesorting.dartsort.sorter.initial_threshold",
             "description": "Initial detection threshold.",
@@ -3500,6 +3846,7 @@
         },
         {
             "id": "0a91d10a813021dc",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.motion_voltage_threshold",
             "param_name": "spikesorting.dartsort.sorter.motion_voltage_threshold",
             "description": "Detection threshold used for motion estimation.",
@@ -3509,6 +3856,7 @@
         },
         {
             "id": "18a7482d5e51cb59",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.temporal_pca_rank",
             "param_name": "spikesorting.dartsort.sorter.temporal_pca_rank",
             "description": "Rank of the temporal PCA.",
@@ -3518,6 +3866,7 @@
         },
         {
             "id": "fcb288a0bc5c018a",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.feature_ms_before",
             "param_name": "spikesorting.dartsort.sorter.feature_ms_before",
             "description": "Feature window before the peak (ms).",
@@ -3527,6 +3876,7 @@
         },
         {
             "id": "0af925504140e4ff",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.feature_ms_after",
             "param_name": "spikesorting.dartsort.sorter.feature_ms_after",
             "description": "Feature window after the peak (ms).",
@@ -3536,6 +3886,7 @@
         },
         {
             "id": "19596a47645fb0a5",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.subtraction_radius_um",
             "param_name": "spikesorting.dartsort.sorter.subtraction_radius_um",
             "description": "Channel neighborhood radius for subtraction (um).",
@@ -3545,6 +3896,7 @@
         },
         {
             "id": "79a2b7e12b29f431",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.deduplication_radius_um",
             "param_name": "spikesorting.dartsort.sorter.deduplication_radius_um",
             "description": "Channel neighborhood radius for deduplication (um).",
@@ -3554,6 +3906,7 @@
         },
         {
             "id": "20d5679d6eebf0c0",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.featurization_radius_um",
             "param_name": "spikesorting.dartsort.sorter.featurization_radius_um",
             "description": "Channel neighborhood radius for featurization (um).",
@@ -3563,6 +3916,7 @@
         },
         {
             "id": "17d10bcacf0911b6",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.fit_radius_um",
             "param_name": "spikesorting.dartsort.sorter.fit_radius_um",
             "description": "Channel neighborhood radius for fitting (um).",
@@ -3572,6 +3926,7 @@
         },
         {
             "id": "dac51f2a3f1bd1a0",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.localization_radius_um",
             "param_name": "spikesorting.dartsort.sorter.localization_radius_um",
             "description": "Channel neighborhood radius for localization (um).",
@@ -3581,6 +3936,7 @@
         },
         {
             "id": "b5ad210921819282",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.nn_denoiser_class_name",
             "param_name": "spikesorting.dartsort.sorter.nn_denoiser_class_name",
             "description": "Class name of the neural network denoiser.",
@@ -3590,6 +3946,7 @@
         },
         {
             "id": "d40879136587a9ab",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.nn_denoiser_pretrained_path",
             "param_name": "spikesorting.dartsort.sorter.nn_denoiser_pretrained_path",
             "description": "Path to pretrained denoiser weights. If null, uses the default. (null: none)",
@@ -3599,6 +3956,7 @@
         },
         {
             "id": "6937f56073836b46",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.amplitude_scaling_stddev",
             "param_name": "spikesorting.dartsort.sorter.amplitude_scaling_stddev",
             "description": "Standard deviation of the amplitude scaling prior.",
@@ -3608,6 +3966,7 @@
         },
         {
             "id": "c7fa51da20f7f56e",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.amplitude_scaling_boundary",
             "param_name": "spikesorting.dartsort.sorter.amplitude_scaling_boundary",
             "description": "Boundary of the amplitude scaling.",
@@ -3617,6 +3976,7 @@
         },
         {
             "id": "bda95a479b2ba75a",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.temporal_upsamples",
             "param_name": "spikesorting.dartsort.sorter.temporal_upsamples",
             "description": "Temporal upsampling factor for templates.",
@@ -3626,6 +3986,7 @@
         },
         {
             "id": "8986fa2548af867f",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.postprocessing",
             "param_name": "spikesorting.dartsort.sorter.postprocessing",
             "description": "Postprocessing method (e.g. \"agglomerate_and_clean\").",
@@ -3635,6 +3996,7 @@
         },
         {
             "id": "c268993d51d484ac",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.rigid",
             "param_name": "spikesorting.dartsort.sorter.rigid",
             "description": "Whether to use rigid motion correction.",
@@ -3648,6 +4010,7 @@
         },
         {
             "id": "0f47b9c15517bbd9",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.probe_boundary_padding_um",
             "param_name": "spikesorting.dartsort.sorter.probe_boundary_padding_um",
             "description": "Padding beyond the probe boundary (um).",
@@ -3657,6 +4020,7 @@
         },
         {
             "id": "0c25110543ec5106",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.spatial_bin_length_um",
             "param_name": "spikesorting.dartsort.sorter.spatial_bin_length_um",
             "description": "Spatial bin length for motion estimation (um).",
@@ -3666,6 +4030,7 @@
         },
         {
             "id": "36bed5f371deca69",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.temporal_bin_length_s",
             "param_name": "spikesorting.dartsort.sorter.temporal_bin_length_s",
             "description": "Temporal bin length for motion estimation (s).",
@@ -3675,6 +4040,7 @@
         },
         {
             "id": "a3bffc1dd39dcb3c",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.smoothing_um",
             "param_name": "spikesorting.dartsort.sorter.smoothing_um",
             "description": "Spatial smoothing (um).",
@@ -3684,6 +4050,7 @@
         },
         {
             "id": "5637baae8d73f401",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.smoothing_s",
             "param_name": "spikesorting.dartsort.sorter.smoothing_s",
             "description": "Temporal smoothing (s). If null, disabled. (null: none)",
@@ -3693,6 +4060,7 @@
         },
         {
             "id": "138a2483fdc56ba2",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.window_step_um",
             "param_name": "spikesorting.dartsort.sorter.window_step_um",
             "description": "Step between non-rigid windows (um).",
@@ -3702,6 +4070,7 @@
         },
         {
             "id": "968e9ffc8587f2a3",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.window_scale_um",
             "param_name": "spikesorting.dartsort.sorter.window_scale_um",
             "description": "Scale of non-rigid windows (um).",
@@ -3711,6 +4080,7 @@
         },
         {
             "id": "60286f08e0283e0e",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.window_margin_um",
             "param_name": "spikesorting.dartsort.sorter.window_margin_um",
             "description": "Margin of non-rigid windows (um). If null, auto-determined. (null: none)",
@@ -3720,6 +4090,7 @@
         },
         {
             "id": "810c4c6a9b2bdaf2",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.max_dt_s",
             "param_name": "spikesorting.dartsort.sorter.max_dt_s",
             "description": "Maximum time difference for pairwise motion comparison (s).",
@@ -3729,6 +4100,7 @@
         },
         {
             "id": "546c20141d67dd7c",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.max_disp_um",
             "param_name": "spikesorting.dartsort.sorter.max_disp_um",
             "description": "Maximum displacement (um). If null, auto-determined. (null: none)",
@@ -3738,6 +4110,7 @@
         },
         {
             "id": "b5fdb84c7d186f32",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.correlation_threshold",
             "param_name": "spikesorting.dartsort.sorter.correlation_threshold",
             "description": "Correlation threshold for motion estimation.",
@@ -3747,6 +4120,7 @@
         },
         {
             "id": "645860173b5aab1a",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.min_amplitude",
             "param_name": "spikesorting.dartsort.sorter.min_amplitude",
             "description": "Minimum amplitude of spikes used for motion estimation. If null, no minimum. (null: none)",
@@ -3756,6 +4130,7 @@
         },
         {
             "id": "58df44aa74e95348",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.speed_limit_um_per_s",
             "param_name": "spikesorting.dartsort.sorter.speed_limit_um_per_s",
             "description": "Maximum drift speed (um/s).",
@@ -3765,6 +4140,7 @@
         },
         {
             "id": "47b6523adf7a92ed",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.max_dist_from_median_um",
             "param_name": "spikesorting.dartsort.sorter.max_dist_from_median_um",
             "description": "Maximum distance from the median displacement (um).",
@@ -3774,6 +4150,7 @@
         },
         {
             "id": "feab42f98cad20b4",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.median_neighborhood_bins",
             "param_name": "spikesorting.dartsort.sorter.median_neighborhood_bins",
             "description": "Number of bins in the median neighborhood.",
@@ -3783,6 +4160,7 @@
         },
         {
             "id": "11504df9bacbf34d",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.motion_batching_mode",
             "param_name": "spikesorting.dartsort.sorter.motion_batching_mode",
             "description": "Batching mode for motion estimation (e.g. \"full\").",
@@ -3792,6 +4170,7 @@
         },
         {
             "id": "75d240ca6261f315",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.motion_chunk_len_s",
             "param_name": "spikesorting.dartsort.sorter.motion_chunk_len_s",
             "description": "Chunk length for motion estimation (s).",
@@ -3801,6 +4180,7 @@
         },
         {
             "id": "b2623d3c20a99a44",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.fit_matching_models_only",
             "param_name": "spikesorting.dartsort.sorter.fit_matching_models_only",
             "description": "Whether to only fit the matching models.",
@@ -3814,6 +4194,7 @@
         },
         {
             "id": "01adb0aa2b9725eb",
+            "category": "spikesorting_dartsort",
             "name": "spikesorting.dartsort.sorter.save_full_final_residual",
             "param_name": "spikesorting.dartsort.sorter.save_full_final_residual",
             "description": "Whether to save the full final residual.",
@@ -3824,6 +4205,88 @@
                 "true",
                 "false"
             ]
+        }
+    ],
+    "categories": [
+        {
+            "id": "pipeline_options",
+            "name": "Pipeline options",
+            "description": "Spike sorter, input format and pipeline version."
+        },
+        {
+            "id": "global_job_kwargs",
+            "name": "Global job kwargs",
+            "description": "SpikeInterface job keyword arguments used by every step. A step's own job_kwargs override these key by key."
+        },
+        {
+            "id": "job_dispatch",
+            "name": "Job dispatch",
+            "description": "Parameters for the job dispatch step, which generates JSON job files for parallel processing."
+        },
+        {
+            "id": "preprocessing",
+            "name": "Preprocessing",
+            "description": "Parameters for the preprocessing step (filtering, denoising, motion correction)."
+        },
+        {
+            "id": "postprocessing",
+            "name": "Postprocessing",
+            "description": "Parameters for postprocessing (computing spike/unit metrics and extensions)."
+        },
+        {
+            "id": "curation",
+            "name": "Curation",
+            "description": "Parameters for quality control curation of sorted units."
+        },
+        {
+            "id": "visualization",
+            "name": "Visualization",
+            "description": "Parameters for generating plots and interactive visualizations."
+        },
+        {
+            "id": "results_collector",
+            "name": "Results collector",
+            "description": "Parameters for result collector."
+        },
+        {
+            "id": "nwb_ecephys",
+            "name": "Nwb ecephys",
+            "description": "Parameters for NWB ecephys."
+        },
+        {
+            "id": "nwb_units",
+            "name": "Nwb units",
+            "description": "Parameters for Units NWB export."
+        },
+        {
+            "id": "quality_control",
+            "name": "Quality control",
+            "description": "Parameters for quality control."
+        },
+        {
+            "id": "spikesorting_kilosort4",
+            "name": "Spike sorting: kilosort4",
+            "description": "Kilosort4 spike sorter configuration. Used only when spikesorting.sorter = kilosort4."
+        },
+        {
+            "id": "spikesorting_kilosort25",
+            "name": "Spike sorting: kilosort25",
+            "description": "Kilosort2.5 spike sorter configuration. Used only when spikesorting.sorter = kilosort25."
+        },
+        {
+            "id": "spikesorting_spykingcircus2",
+            "name": "Spike sorting: spykingcircus2",
+            "description": "SpykingCircus2 spike sorter configuration. Used only when spikesorting.sorter = spykingcircus2."
+        },
+        {
+            "id": "spikesorting_lupin",
+            "name": "Spike sorting: lupin",
+            "description": "Lupin spike sorter configuration. Used only when spikesorting.sorter = lupin."
+        },
+        {
+            "id": "spikesorting_dartsort",
+            "name": "Spike sorting: dartsort",
+            "description": "DARTsort spike sorter configuration. Used only when spikesorting.sorter = dartsort."
         }
     ]
 }

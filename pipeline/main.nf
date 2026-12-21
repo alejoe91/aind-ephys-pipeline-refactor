@@ -14,7 +14,7 @@
  */
 
 include { validateParameters; samplesheetToList                             } from 'plugin/nf-schema'
-include { typeParams; warnUnknownKeys; keyOrder; orderParams; singleSession } from './subworkflows/local/utils_nfcore_aind_ephys_pipeline'
+include { nestParams; typeParams; warnUnknownKeys; keyOrder; orderParams; singleSession } from './subworkflows/local/utils_nfcore_aind_ephys_pipeline'
 include { AIND_EPHYS                                                        } from './workflows/aind_ephys'
 
 workflow {
@@ -23,6 +23,7 @@ workflow {
     // then check every parameter against nextflow_schema.json (types, allowed values, unknown parameters)
     def schema = new groovy.json.JsonSlurper().parse( file("${projectDir}/nextflow_schema.json") )
     def defaults = new groovy.json.JsonSlurper().parse( file("${projectDir}/assets/default_params.json") )
+    nestParams( params )
     typeParams( params, schema, schema )
     validateParameters()
     warnUnknownKeys( params, schema, schema )

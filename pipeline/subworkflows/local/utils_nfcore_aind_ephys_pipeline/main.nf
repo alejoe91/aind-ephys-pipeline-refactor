@@ -3,6 +3,21 @@
  * in open sections reported, and the key order Nextflow loses when merging a -params-file restored.
  */
 
+// Dotted names that arrive as flat top-level keys moved into the nested parameters, in place: Nextflow nests dotted
+// command-line parameters (--a.b x), but keeps a -params-file's dotted keys ({"a.b": "x"}) as they are, and Code
+// Ocean passes its App Panel that way
+def nestParams(Map values) {
+    values.keySet().findAll { key -> key.contains('.') }.toList().each { key ->
+        def keys = key.tokenize('.')
+        def parent = values
+        keys[0..-2].each { k ->
+            if( !(parent[k] instanceof Map) ) parent[k] = [:]
+            parent = parent[k]
+        }
+        parent[keys[-1]] = values.remove(key)
+    }
+}
+
 // Parameter values given as text (dotted command-line parameters, the Code Ocean App Panel) converted in place to the
 // type the schema gives them: null, true/false, numbers, comma-separated lists (or a JSON list) and JSON objects. A
 // value that does not convert is left as it is, for validateParameters() to report.

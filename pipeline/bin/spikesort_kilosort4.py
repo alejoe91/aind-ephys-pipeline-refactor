@@ -34,43 +34,10 @@ from aind_data_schema_models.process_names import ProcessName
 
 SORTER_NAME = "kilosort4"
 
-def value(text):
-    """A parameter value as given on the command line: null, true/false, a number, or text."""
-    if text == "null":
-        return None
-    if text in ("true", "false"):
-        return text == "true"
-    for number in (int, float):
-        try:
-            return number(text)
-        except ValueError:
-            pass
-    return text
-
-
-def listval(values):
-    """A list parameter; None when the list was given as null."""
-    return None if values == [None] else values
-
-
 cli = argparse.ArgumentParser(description="spikesort_kilosort4 step of the AIND ephys pipeline", allow_abbrev=False)
 cli.add_argument("--preprocessed", dest="preprocessed", nargs="+", required=True)
 cli.add_argument("--binary", dest="binary", nargs="*", default=[])
-# step parameters: one flag per value (defaults in nextflow.config)
-cli.add_argument("--skip_motion_correction", type=value, required=True)
-cli.add_argument("--min_drift_channels", type=value, required=True)
-cli.add_argument("--sorter.batch_size", type=value, required=True)
-cli.add_argument("--sorter.nblocks", type=value, required=True)
-cli.add_argument("--sorter.Th_universal", type=value, required=True)
-cli.add_argument("--sorter.Th_learned", type=value, required=True)
-cli.add_argument("--sorter.artifact_threshold", type=value, required=True)
-cli.add_argument("--sorter.max_channel_distance", type=value, required=True)
-cli.add_argument("--sorter.clear_cache", type=value, required=True)
-cli.add_argument("--sorter.use_binary_file", type=value, required=True)
-cli.add_argument("--raise_if_fails", type=value, required=True)
-cli.add_argument("--global_job_kwargs.chunk_duration", type=value, required=True)
-cli.add_argument("--global_job_kwargs.progress_bar", type=value, required=True)
-cli.add_argument("--global_job_kwargs.mp_context", type=value, required=True)
+cli.add_argument("--params", dest="params", required=True)   # this step's parameters (params.json written by the module)
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli.add_argument("--pipeline-url", dest="pipeline_url", required=True)   # recorded as the code URL in the processing metadata
 cli.add_argument("--pipeline-version", dest="pipeline_version", required=True)   # recorded as the code version
@@ -130,28 +97,14 @@ def read_kilosort4_motion(sorter_output_folder: str | Path, recording: si.BaseRe
 
 def run() -> None:
     """Entrypoint for the spike sorting step."""
-    args = vars(cli_args)
-    global_job_kwargs = {k: args[f"global_job_kwargs.{k}"] for k in ("chunk_duration", "progress_bar", "mp_context")}
-    spikesorting_params = {
-        "job_kwargs": {},
-        "raise_if_fails": args["raise_if_fails"],
-        "skip_motion_correction": args["skip_motion_correction"],
-        "min_drift_channels": args["min_drift_channels"],
-        "sorter": {
-            "batch_size": args["sorter.batch_size"],
-            "nblocks": args["sorter.nblocks"],
-            "Th_universal": args["sorter.Th_universal"],
-            "Th_learned": args["sorter.Th_learned"],
-            "artifact_threshold": args["sorter.artifact_threshold"],
-            "max_channel_distance": args["sorter.max_channel_distance"],
-            "clear_cache": args["sorter.clear_cache"],
-            "use_binary_file": args["sorter.use_binary_file"],
-        },
-    }
+    with open(cli_args.params, "r") as f:
+        full_params = json.load(f)
+    spikesorting_params = full_params["spikesorting"]["kilosort4"]
 
     SKIP_MOTION_CORRECTION = spikesorting_params.get("skip_motion_correction", False)
     RAISE_IF_FAILS = spikesorting_params.get("raise_if_fails", True)
     MIN_DRIFT_CHANNELS = int(spikesorting_params.get("min_drift_channels", 96))
+    CLEAR_CACHE = spikesorting_params.get("clear_cache", False)
     N_JOBS = spikesorting_params.get("n_jobs", -1)
     N_JOBS = float(N_JOBS) if isinstance(N_JOBS, str) and N_JOBS.startswith("0.") else int(N_JOBS)
 
@@ -165,7 +118,7 @@ def run() -> None:
 
     data_process_prefix = "data_process_spikesorting"
 
-    job_kwargs = {**global_job_kwargs, **spikesorting_params.get("job_kwargs", {})}
+    job_kwargs = {**full_params.get("global_job_kwargs", {}), **spikesorting_params.get("job_kwargs", {})}
     job_kwargs["n_jobs"] = N_JOBS
     si.set_global_job_kwargs(**job_kwargs)
 
@@ -236,6 +189,10 @@ def run() -> None:
         if SKIP_MOTION_CORRECTION:
             logging.info("Drift correction disabled")
             sorter_params["do_correction"] = False
+
+        if CLEAR_CACHE:
+            logging.info("Setting clear_cache to True")
+            sorter_params["clear_cache"] = True
 
         # run ks4
         try:

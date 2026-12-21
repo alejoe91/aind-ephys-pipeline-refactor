@@ -13,7 +13,7 @@ Apptainer or Singularity.
 
 ## Pipeline summary
 
-1. Input: a sample sheet with one row per session (AIND on S3 read in place; local AIND, SpikeGLX, Open Ephys and NWB staged into the tasks), with the streams to skip and an interval
+1. Input: a sample sheet with one row per session, several sessions per run (AIND on S3 read in place; local AIND, SpikeGLX, Open Ephys, NWB and SpikeInterface recordings staged into the tasks), with the streams to skip and an interval
 2. Job dispatch: find the session's AP streams and split them into one job per shank and segment ([`aind-ephys-job-dispatch`](https://github.com/AllenNeuralDynamics/aind-ephys-job-dispatch))
 3. Preprocessing: phase shift, highpass/bandpass filter, bad channel removal, common median reference or destriping, motion estimation ([`aind-ephys-preprocessing`](https://github.com/AllenNeuralDynamics/aind-ephys-preprocessing))
 4. Spike sorting with the selected sorter: [Kilosort2.5](https://github.com/AllenNeuralDynamics/aind-ephys-spikesort-kilosort25), [Kilosort4](https://github.com/AllenNeuralDynamics/aind-ephys-spikesort-kilosort4) (default), [SpykingCircus2](https://github.com/AllenNeuralDynamics/aind-ephys-spikesort-spykingcircus2), [Lupin](https://github.com/AllenNeuralDynamics/aind-ephys-spikesort-lupin) or [DARTsort](https://github.com/AllenNeuralDynamics/aind-ephys-spikesort-dartsort)
@@ -74,27 +74,19 @@ Run the pipeline from a sample sheet (one row per session, with the streams to s
 git clone https://github.com/AllenNeuralDynamics/aind-ephys-pipeline-refactor.git
 cd aind-ephys-pipeline-refactor
 
-nextflow run main.nf \
-    -profile docker \
-    --input samplesheet.csv \
-    -output-dir /path/to/results
-```
-
-or without cloning, from GitHub:
-
-```bash
-nextflow run AllenNeuralDynamics/aind-ephys-pipeline-refactor -r <version> \
+nextflow run pipeline/main.nf \
     -profile docker \
     --input samplesheet.csv \
     -output-dir /path/to/results
 ```
 
 The results go to `RESULTS_PATH`, or to `-output-dir` when given (see [docs/usage.md](docs/usage.md#running-the-pipeline)).
-Choose the sorter with `--sorter` (`kilosort4` by default). Every parameter
-and its default is in [`nextflow.config`](nextflow.config) and described in
-[`nextflow_schema.json`](nextflow_schema.json); override them on the command line
-(`--preprocessing_filter_type bandpass`) or with `-params-file my_params.json`. Parameters are
-grouped by step, and each sorter's parameters (`kilosort4_*`, ...) are used only when that sorter is chosen.
+Choose the sorter with `--spikesorting.sorter` (`kilosort4` by default). Every parameter and its default is in
+[`pipeline/assets/default_params.json`](pipeline/assets/default_params.json), one section per step as in the 1.5
+pipeline, described in [`pipeline/nextflow_schema.json`](pipeline/nextflow_schema.json); override them with dotted
+names on the command line (`--preprocessing.filter_type bandpass`) or with `-params-file my_params.json`. On Code
+Ocean, every parameter is a field of the generated App Panel ([`.codeocean/app-panel.json`](.codeocean/app-panel.json)). There,
+the session is the data asset mounted as `input` (read from `--input_url`), in the format `job_dispatch.input`.
 
 For input layouts, profiles, parameters, compute resources and troubleshooting, see the
 [usage documentation](docs/usage.md).

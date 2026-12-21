@@ -30,35 +30,13 @@ from aind_nwb_utils.utils import get_ephys_devices_from_metadata
 from nwb_units_utils import add_waveforms_with_uneven_channels
 
 
-def value(text):
-    """A parameter value as given on the command line: null, true/false, a number, or text."""
-    if text == "null":
-        return None
-    if text in ("true", "false"):
-        return text == "true"
-    for number in (int, float):
-        try:
-            return number(text)
-        except ValueError:
-            pass
-    return text
-
-
-def listval(values):
-    """A list parameter; None when the list was given as null."""
-    return None if values == [None] else values
-
-
 cli = argparse.ArgumentParser(description="nwb_units step of the AIND ephys pipeline", allow_abbrev=False)
 cli.add_argument("--session", dest="session", required=True)
 cli.add_argument("--job", dest="job", nargs="+", required=True)
 cli.add_argument("--postprocessed", dest="postprocessed", nargs="*", default=[])   # the analyzers' locations (read in place)
 cli.add_argument("--unit-labels", dest="unit_labels", nargs="*", default=[])       # unit_labels_<recording>.csv (curation)
-cli.add_argument("--sorter", dest="sorter", required=True)                         # the spike sorter of the run
 cli.add_argument("--nwb", dest="nwb", nargs="+", required=True)
-# step parameters: one flag per value (defaults in nextflow.config)
-cli.add_argument("--stub", type=value, required=True)
-cli.add_argument("--stub_units", type=value, required=True)
+cli.add_argument("--params", dest="params", required=True)   # this step's parameters, params.json written by the module
 cli_args = cli.parse_args()
 
 # Nextflow stages every input into the task directory; outputs are written there too
@@ -122,11 +100,9 @@ UNIT_PROPERTY_DESCRIPTIONS = {
 def run():
     t_export_start = time.perf_counter()
 
-    args = vars(cli_args)
-    units_params = {
-        "stub": args["stub"],
-        "stub_units": args["stub_units"],
-    }
+    with open(cli_args.params, "r") as f:
+        full_params = json.load(f)
+    units_params = full_params["nwb_units"]
 
     STUB_TEST = units_params.get("stub", False)
     STUB_UNITS = int(units_params.get("stub_units", 10))
@@ -527,7 +503,7 @@ def run():
                             analyzer.sorting = sorting_curated
 
                             # the run's spike sorter
-                            units_description = f"Units from {cli_args.sorter.capitalize()}"
+                            units_description = f"Units from {full_params['spikesorting']['sorter'].capitalize()}"
 
                             channel_groups = recording.get_channel_groups()
                             if group_str == "":

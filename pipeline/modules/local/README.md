@@ -21,7 +21,7 @@ The image of every process is set in one place, the `CONTAINERS` section of `nex
 
 ## Build
 
-From the repository root, one image:
+From the `pipeline/` folder, one image:
 
 ```bash
 docker build --platform linux/amd64 -t ghcr.io/allenneuraldynamics/aind-ephys-pipeline-base:<tag> modules/local/ephys

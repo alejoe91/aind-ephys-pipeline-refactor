@@ -36,51 +36,11 @@ from aind_data_schema.components.identifiers import Code
 from aind_data_schema_models.process_names import ProcessName
 
 
-def value(text):
-    """A parameter value as given on the command line: null, true/false, a number, or text."""
-    if text == "null":
-        return None
-    if text in ("true", "false"):
-        return text == "true"
-    for number in (int, float):
-        try:
-            return number(text)
-        except ValueError:
-            pass
-    return text
-
-
-def listval(values):
-    """A list parameter; None when the list was given as null."""
-    return None if values == [None] else values
-
-
 cli = argparse.ArgumentParser(description="preprocessing step of the AIND ephys pipeline", allow_abbrev=False)
 cli.add_argument("--session", dest="session", required=True)
 # the job to preprocess: one recording segment / shank of a sample sheet row (job_<recording>.json, bin/job_dispatch.py)
 cli.add_argument("--job", dest="job", required=True)
-# step parameters: one flag per value (defaults in nextflow.config)
-cli.add_argument("--filter_type", type=value, required=True)
-cli.add_argument("--remove_out_channels", type=value, required=True)
-cli.add_argument("--remove_bad_channels", type=value, required=True)
-cli.add_argument("--min_preprocessing_duration", type=value, required=True)
-cli.add_argument("--max_bad_channel_fraction", type=value, required=True)
-cli.add_argument("--denoising_strategy", type=value, required=True)
-cli.add_argument("--default_preprocessing_pipeline.phase_shift.margin_ms", type=value, required=True)
-cli.add_argument("--default_preprocessing_pipeline.detect_and_remove_bad_channels.outside_channel_threshold", type=value, required=True)
-cli.add_argument("--default_preprocessing_pipeline.detect_and_remove_bad_channels.channel_filters", type=value, nargs="+", required=True)
-cli.add_argument("--default_preprocessing_pipeline.detect_and_remove_bad_channels.seed", type=value, required=True)
-cli.add_argument("--default_preprocessing_pipeline.highpass_spatial_filter.n_channel_taper", type=value, required=True)
-cli.add_argument("--default_preprocessing_pipeline.highpass_spatial_filter.agc_window_length_s", type=value, required=True)
-cli.add_argument("--default_preprocessing_pipeline.detect_and_remove_artifacts.recording_to_detect", type=value, required=True)
-cli.add_argument("--default_preprocessing_pipeline.detect_and_remove_artifacts.method", type=value, required=True)
-cli.add_argument("--default_preprocessing_pipeline.detect_and_remove_artifacts.mode", type=value, required=True)
-cli.add_argument("--motion_correction.compute", type=value, required=True)
-cli.add_argument("--motion_correction.apply", type=value, required=True)
-cli.add_argument("--motion_correction.preset", type=value, required=True)
-cli.add_argument("--global_job_kwargs.chunk_duration", type=value, required=True)
-cli.add_argument("--global_job_kwargs.progress_bar", type=value, required=True)
-cli.add_argument("--global_job_kwargs.mp_context", type=value, required=True)
+cli.add_argument("--params", dest="params", required=True)   # this step's parameters (params.json written by the module)
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli.add_argument("--pipeline-url", dest="pipeline_url", required=True)   # recorded as the code URL in the processing metadata
 cli.add_argument("--pipeline-version", dest="pipeline_version", required=True)   # recorded as the code version
@@ -105,54 +65,9 @@ def dump_to_json_or_pickle(recording, results_folder, base_name, relative_to):
 
 def run() -> None:
     """Entrypoint for the preprocessing step."""
-    args = vars(cli_args)
-    global_job_kwargs = {
-        "chunk_duration": args["global_job_kwargs.chunk_duration"],
-        "progress_bar": args["global_job_kwargs.progress_bar"],
-        "mp_context": args["global_job_kwargs.mp_context"],
-    }
-    preprocessing_params = {
-        "job_kwargs": {},
-        "filter_type": args["filter_type"],
-        "remove_out_channels": args["remove_out_channels"],
-        "remove_bad_channels": args["remove_bad_channels"],
-        "min_preprocessing_duration": args["min_preprocessing_duration"],
-        "max_bad_channel_fraction": args["max_bad_channel_fraction"],
-        "denoising_strategy": args["denoising_strategy"],
-        "default_preprocessing_pipeline": {
-            "phase_shift": {
-                "margin_ms": args["default_preprocessing_pipeline.phase_shift.margin_ms"],
-            },
-            "highpass_filter": {},
-            "bandpass_filter": {},
-            "detect_and_remove_bad_channels": {
-                "outside_channel_threshold": args["default_preprocessing_pipeline.detect_and_remove_bad_channels.outside_channel_threshold"],
-                "channel_filters": listval(args["default_preprocessing_pipeline.detect_and_remove_bad_channels.channel_filters"]),
-                "seed": args["default_preprocessing_pipeline.detect_and_remove_bad_channels.seed"],
-            },
-            "common_reference": {},
-            "highpass_spatial_filter": {
-                "n_channel_taper": args["default_preprocessing_pipeline.highpass_spatial_filter.n_channel_taper"],
-                "agc_window_length_s": args["default_preprocessing_pipeline.highpass_spatial_filter.agc_window_length_s"],
-            },
-            "detect_and_remove_artifacts": {
-                "recording_to_detect": args["default_preprocessing_pipeline.detect_and_remove_artifacts.recording_to_detect"],
-                "method": args["default_preprocessing_pipeline.detect_and_remove_artifacts.method"],
-                "method_kwargs": {},
-                "mode": args["default_preprocessing_pipeline.detect_and_remove_artifacts.mode"],
-            },
-        },
-        "motion_correction": {
-            "compute": args["motion_correction.compute"],
-            "apply": args["motion_correction.apply"],
-            "preset": args["motion_correction.preset"],
-            "detect_kwargs": {},
-            "select_kwargs": {},
-            "localize_peaks_kwargs": {},
-            "estimate_motion_kwargs": {},
-            "interpolate_motion_kwargs": {},
-        },
-    }
+    with open(cli_args.params, "r") as f:
+        full_params = json.load(f)
+    preprocessing_params = full_params["preprocessing"]
 
     CUSTOM_PREPROCESSING_PIPELINE = preprocessing_params.pop("custom_preprocessing_pipeline", None)
     DENOISING_STRATEGY = preprocessing_params.pop("denoising_strategy", "cmr")
@@ -213,7 +128,7 @@ def run() -> None:
 
     data_process_prefix = "data_process_preprocessing"
 
-    job_kwargs = {**global_job_kwargs, **preprocessing_params.get("job_kwargs", {})}
+    job_kwargs = {**full_params.get("global_job_kwargs", {}), **preprocessing_params.get("job_kwargs", {})}
     job_kwargs["n_jobs"] = N_JOBS
     si.set_global_job_kwargs(**job_kwargs)
 

@@ -4,9 +4,9 @@ process EPHYS_VISUALIZATION {
     label 'process_visualize'
 
     input:
-    tuple val(meta), path(job), path(preprocessed), path(viz), path(motion), val(postprocessed), path(unit_labels), path(sorting_data_process)
-    path session, stageAs: 'ecephys_session/*'   // the session's metadata files (data_description.json, ...)
-    path data, stageAs: 'ecephys_data/*'         // the raw session (staged; empty when its streams are read in place by URI)
+    tuple val(meta), path(job), path(preprocessed), path(viz), path(motion), val(postprocessed), path(unit_labels), path(sorting_data_process),
+          path(session, stageAs: 'ecephys_session/*'), path(data, stageAs: 'ecephys_data/*')   // the row's metadata files and raw session (empty when read in place by URI)
+    val(step_params)    // the step's parameters: the JSON text of its params.json (workflows/aind_ephys.nf stepParams)
 
     output:
     tuple val(meta), path('visualization_*.json', arity: '0..*'), emit: visualization
@@ -24,9 +24,15 @@ process EPHYS_VISUALIZATION {
     """
     #!/usr/bin/env bash
     set -e
+    export OMP_NUM_THREADS=${task.cpus} MKL_NUM_THREADS=${task.cpus} OPENBLAS_NUM_THREADS=${task.cpus} NUMBA_NUM_THREADS=${task.cpus}
+
+    cat > params.json <<'PARAMS_EOF'
+${step_params}
+PARAMS_EOF
 
     echo "[${task.tag}] running visualization.py..."
     visualization.py \\
+        --params params.json \\
         --session ecephys_session \\
         ${job_arg} \\
         ${preprocessed_arg} \\
@@ -37,10 +43,7 @@ process EPHYS_VISUALIZATION {
         ${sorting_data_process_arg} \\
         --n-jobs ${task.cpus} \\
         --pipeline-url ${workflow.manifest.homePage} \\
-        --pipeline-version '${workflow.manifest.version}' \\
-        --global_job_kwargs.chunk_duration '${params.global_job_kwargs_chunk_duration}' \\
-        --global_job_kwargs.progress_bar '${params.global_job_kwargs_progress_bar}' \\
-        --global_job_kwargs.mp_context '${params.global_job_kwargs_mp_context}'
+        --pipeline-version '${workflow.manifest.version}'
 
     echo "[${task.tag}] completed!"
     """

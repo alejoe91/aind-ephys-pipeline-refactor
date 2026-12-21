@@ -47,18 +47,14 @@ def value(text):
 
 
 cli = argparse.ArgumentParser(description="job dispatch step of the AIND ephys pipeline", allow_abbrev=False)
-cli.add_argument("--input", dest="input", required=True, choices=["aind", "spikeglx", "openephys", "nwb"])
+cli.add_argument("--input", dest="input", required=True, choices=["aind", "spikeglx", "openephys", "nwb", "spikeinterface"])
 cli.add_argument("--data", dest="data", required=True)                   # the staged session folder (ecephys_data)
 cli.add_argument("--remote-path", dest="remote_path", type=value, required=True)   # s3://<bucket>/<session> (AIND read in place) or null
 cli.add_argument("--session", dest="session", required=True)             # the staged session metadata files (ecephys_session)
 cli.add_argument("--skip-streams", dest="skip_streams", type=value, required=True)  # ';'-separated substrings, or null
 cli.add_argument("--start", dest="start", type=value, required=True)     # seconds, or null: from the start
 cli.add_argument("--end", dest="end", type=value, required=True)         # seconds, or null: to the end
-# step parameters (defaults in nextflow.config)
-cli.add_argument("--split_segments", type=value, required=True)
-cli.add_argument("--split_groups", type=value, required=True)
-cli.add_argument("--timestamps_strategy", type=value, required=True, choices=["skip", "reset", "drop"])
-cli.add_argument("--min_recording_duration", type=value, required=True)
+cli.add_argument("--params", dest="params", required=True)   # this step's parameters (params.json written by the module)
 cli_args = cli.parse_args()
 
 data_folder = Path(cli_args.data)
@@ -214,11 +210,13 @@ def run() -> None:
     """Entrypoint for the job dispatch step."""
     logging.basicConfig(level="INFO", stream=sys.stdout, format="%(message)s")
 
-    SPLIT_SEGMENTS = cli_args.split_segments
-    SPLIT_GROUPS = cli_args.split_groups
-    TIMESTAMPS_STRATEGY = cli_args.timestamps_strategy
+    with open(cli_args.params, "r") as f:
+        job_dispatch_params = json.load(f)["job_dispatch"]
+    SPLIT_SEGMENTS = job_dispatch_params["split_segments"]
+    SPLIT_GROUPS = job_dispatch_params["split_groups"]
+    TIMESTAMPS_STRATEGY = job_dispatch_params["timestamps_strategy"]
     INPUT = cli_args.input
-    MIN_RECORDING_DURATION = float(cli_args.min_recording_duration)
+    MIN_RECORDING_DURATION = float(job_dispatch_params["min_recording_duration"])
     REMOTE_PATH = cli_args.remote_path
     STREAMING = REMOTE_PATH is not None
     START, END = cli_args.start, cli_args.end
@@ -488,6 +486,28 @@ def run() -> None:
                     f"\t\tCould not retrieve probe/device information from ElectrodeGroups for "
                     f"{electrical_series_path}: {e}"
                 )
+
+    elif INPUT == "spikeinterface":
+        # a recording saved by SpikeInterface (folder, .json or .pkl), loaded with si.load; when the staged path does
+        # not load, its sub-folders are tried, each one a block (as job_dispatch's reader_type "spikeinterface")
+        # shortcut: the other spikeinterface_info readers (reader_type + reader_kwargs + probe_paths) are not ported;
+        # add a per-row reader JSON if they are needed
+        si_path = the_one(staged, "SpikeInterface recordings")
+        session_name = si_path.stem
+        logging.info(f"\tSession name: {session_name}")
+        try:
+            candidates = [(si_path, si.load(str(si_path)))]
+        except Exception:
+            candidates = []
+            for sub_path in sorted(p for p in si_path.iterdir() if p.is_dir()) if si_path.is_dir() else []:
+                try:
+                    candidates.append((sub_path, si.load(str(sub_path))))
+                except Exception:
+                    logging.info(f"\t\t{sub_path.name} is not a SpikeInterface recording")
+        for block_index, (path, recording) in enumerate(candidates):
+            logging.info(f"\tLoaded SpikeInterface recording from {path}")
+            recording_name = f"block{block_index}_stream0_recording"
+            recording_dict[(session_name, recording_name)] = {"raw": recording}
 
     if len(recording_dict) == 0:
         raise exit_codes.InputError("No recordings found to process after parsing the input folder!")

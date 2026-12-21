@@ -5,9 +5,9 @@ process EPHYS_PREPROCESSING {
     label 'process_high'
 
     input:
-    tuple val(meta), path(job)                    // job_<recording>.json
-    path session, stageAs: 'ecephys_session/*'   // the session's metadata files (data_description.json, ...)
-    path data, stageAs: 'ecephys_data/*'         // the raw session (staged; empty when its streams are read in place by URI)
+    tuple val(meta), path(job),
+          path(session, stageAs: 'ecephys_session/*'), path(data, stageAs: 'ecephys_data/*')   // the row's metadata files and raw session (empty when read in place by URI)
+    val(step_params)    // the step's parameters: the JSON text of its params.json (workflows/aind_ephys.nf stepParams)
 
     output:
     // the job's preprocessed recording, in one item: the recording (folder + description), the binary description,
@@ -24,35 +24,20 @@ process EPHYS_PREPROCESSING {
     """
     #!/usr/bin/env bash
     set -e
+    export OMP_NUM_THREADS=${task.cpus} MKL_NUM_THREADS=${task.cpus} OPENBLAS_NUM_THREADS=${task.cpus} NUMBA_NUM_THREADS=${task.cpus}
+
+    cat > params.json <<'PARAMS_EOF'
+${step_params}
+PARAMS_EOF
 
     echo "[${task.tag}] running preprocessing.py..."
     preprocessing.py \\
+        --params params.json \\
         --session ecephys_session \\
         --job ${job} \\
         --n-jobs ${task.cpus} \\
         --pipeline-url ${workflow.manifest.homePage} \\
-        --pipeline-version '${workflow.manifest.version}' \\
-        --global_job_kwargs.chunk_duration '${params.global_job_kwargs_chunk_duration}' \\
-        --global_job_kwargs.progress_bar '${params.global_job_kwargs_progress_bar}' \\
-        --global_job_kwargs.mp_context '${params.global_job_kwargs_mp_context}' \\
-        --filter_type '${params.preprocessing_filter_type}' \\
-        --remove_out_channels '${params.preprocessing_remove_out_channels}' \\
-        --remove_bad_channels '${params.preprocessing_remove_bad_channels}' \\
-        --min_preprocessing_duration '${params.preprocessing_min_preprocessing_duration}' \\
-        --max_bad_channel_fraction '${params.preprocessing_max_bad_channel_fraction}' \\
-        --denoising_strategy '${params.preprocessing_denoising_strategy}' \\
-        --default_preprocessing_pipeline.phase_shift.margin_ms '${params.preprocessing_phase_shift_margin_ms}' \\
-        --default_preprocessing_pipeline.detect_and_remove_bad_channels.outside_channel_threshold '${params.preprocessing_bad_channels_outside_channel_threshold}' \\
-        --default_preprocessing_pipeline.detect_and_remove_bad_channels.channel_filters ${params.preprocessing_bad_channels_channel_filters?.tokenize(', ')?.join(' ') ?: 'null'} \\
-        --default_preprocessing_pipeline.detect_and_remove_bad_channels.seed '${params.preprocessing_bad_channels_seed}' \\
-        --default_preprocessing_pipeline.highpass_spatial_filter.n_channel_taper '${params.preprocessing_highpass_spatial_filter_n_channel_taper}' \\
-        --default_preprocessing_pipeline.highpass_spatial_filter.agc_window_length_s '${params.preprocessing_highpass_spatial_filter_agc_window_length_s}' \\
-        --default_preprocessing_pipeline.detect_and_remove_artifacts.recording_to_detect '${params.preprocessing_artifacts_recording_to_detect}' \\
-        --default_preprocessing_pipeline.detect_and_remove_artifacts.method '${params.preprocessing_artifacts_method}' \\
-        --default_preprocessing_pipeline.detect_and_remove_artifacts.mode '${params.preprocessing_artifacts_mode}' \\
-        --motion_correction.compute '${params.preprocessing_motion_compute}' \\
-        --motion_correction.apply '${params.preprocessing_motion_apply}' \\
-        --motion_correction.preset '${params.preprocessing_motion_preset}'
+        --pipeline-version '${workflow.manifest.version}'
 
     echo "[${task.tag}] completed!"
     """

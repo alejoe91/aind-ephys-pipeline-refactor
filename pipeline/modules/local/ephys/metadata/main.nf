@@ -2,17 +2,17 @@
 // data process, the derived data_description.json, visualization_output.json and the session's other metadata JSONs.
 // Only small JSON files are staged; every other result is published per job by the workflow.
 process EPHYS_METADATA {
-    tag 'metadata'
+    tag "${meta.id}"
     label 'process_single'
 
     input:
-    path session, stageAs: 'ecephys_session/*'   // the session's metadata files (data_description.json, ...)
-    path jobs                                     // every job_<recording>.json (session name)
-    path data_process                             // every step's data_process_*.json (the data_process topic)
-    path visualization                            // every visualization_<recording>.json
+    // the row's metadata files, every job_<recording>.json (session name), every step's data_process_*.json (the
+    // data_process topic) and every visualization_<recording>.json
+    tuple val(meta), path(session, stageAs: 'ecephys_session/*'), path(jobs), path(data_process), path(visualization)
+    val(step_params)    // the step's parameters: the JSON text of its params.json (workflows/aind_ephys.nf stepParams)
 
     output:
-    path '*.json', emit: metadata
+    tuple val(meta), path('*.json'), emit: metadata
 
     script:
     def job_arg = jobs ? "--job ${jobs}" : ''
@@ -21,9 +21,15 @@ process EPHYS_METADATA {
     """
     #!/usr/bin/env bash
     set -e
+    export OMP_NUM_THREADS=${task.cpus} MKL_NUM_THREADS=${task.cpus} OPENBLAS_NUM_THREADS=${task.cpus} NUMBA_NUM_THREADS=${task.cpus}
+
+    cat > params.json <<'PARAMS_EOF'
+${step_params}
+PARAMS_EOF
 
     echo "[${task.tag}] running aind_metadata.py..."
     aind_metadata.py \\
+        --params params.json \\
         --session ecephys_session \\
         ${job_arg} \\
         ${data_process_arg} \\

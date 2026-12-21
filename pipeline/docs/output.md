@@ -6,7 +6,8 @@ This document describes the output produced by the pipeline. The steps run in th
 workflow outputs (the `output {}` block of `main.nf`) publish their results to the results directory: the
 pipeline's `outputDir`: `RESULTS_PATH`, or `-output-dir` when given (`nextflow.config`). Each job's results are
 published as soon as its task finishes, renamed into the layout below; the session-level files (AIND metadata, the
-quality control report, NWB files, provenance) when their step finishes.
+quality control report, NWB files, provenance) when their step finishes. With one sample sheet row the layout is at
+the top of the results directory; with several, each session has its own copy of it under `<outputDir>/<id>/`.
 
 ## Pipeline overview
 
@@ -14,7 +15,7 @@ The pipeline is built using [Nextflow](https://www.nextflow.io/) and processes d
 steps marked *per job* run once for each job: job dispatch splits each stream of the session into one job per shank
 (channel group) and, with `job_dispatch_split_segments`, recording segment.
 
-- [Job dispatch](#job-dispatch) (`EPHYS_JOB_DISPATCH`, once per session)
+- [Job dispatch](#job-dispatch) (`EPHYS_JOB_DISPATCH`, once per session, i.e. sample sheet row)
 - [Preprocessing](#preprocessing) (`EPHYS_PREPROCESSING`, per job)
 - [Spike sorting](#spike-sorting) (`KILOSORT25_SPIKESORT`, `KILOSORT4_SPIKESORT`, `SPYKINGCIRCUS2_SPIKESORT`,
   `LUPIN_SPIKESORT` or `DARTSORT_SPIKESORT`, per job)
@@ -46,16 +47,16 @@ one task per job) then prepares each job's recording:
 - phase shift correction
 - highpass (default) or bandpass filtering
 - denoising: bad channel removal, then common median reference (`cmr`) or highpass spatial filter (`destripe`)
-- artifact removal (`preprocessing_artifacts_*`, by default saturation detection)
+- artifact removal (`preprocessing.default_preprocessing_pipeline.detect_and_remove_artifacts`, by default saturation detection)
 - motion estimation, and optionally correction
 
-Recordings shorter than `preprocessing_min_preprocessing_duration` or with too many bad channels are skipped.
+Recordings shorter than `preprocessing.min_preprocessing_duration` or with too many bad channels are skipped.
 
 Published per job to `preprocessed/<recording>.json` (and the motion to `preprocessed/motion/<recording>`).
 
 ### Spike sorting
 
-The selected sorter (`--sorter`, default `kilosort4`) runs on each preprocessed job:
+The selected sorter (`spikesorting.sorter`, default `kilosort4`) runs on each preprocessed job:
 
 - [Kilosort2.5](https://github.com/AllenNeuralDynamics/aind-ephys-spikesort-kilosort25) (`KILOSORT25_SPIKESORT`, GPU)
 - [Kilosort4](https://github.com/AllenNeuralDynamics/aind-ephys-spikesort-kilosort4) (`KILOSORT4_SPIKESORT`, GPU)
@@ -70,8 +71,8 @@ Published per job to `spikesorted/<recording>` (successful sorts).
 [aind-ephys-postprocessing](https://github.com/AllenNeuralDynamics/aind-ephys-postprocessing) combines the
 preprocessed recording and the sorting into a SpikeInterface `SortingAnalyzer`:
 
-- removal of duplicate units (`postprocessing_duplicate_threshold`)
-- computation of the *extensions* in `postprocessing_extensions`: random spikes, noise levels, waveforms, templates,
+- removal of duplicate units (`postprocessing.duplicate_threshold`)
+- computation of the *extensions* in `postprocessing.extensions`: random spikes, noise levels, waveforms, templates,
   spike amplitudes, template similarity, correlograms, ISI histograms, unit locations, spike locations, template
   metrics, principal components, amplitude scalings, valid unit periods and quality metrics
 
@@ -86,7 +87,7 @@ place (only the arrays they use), without copying it into their tasks.
 
 [aind-ephys-curation](https://github.com/AllenNeuralDynamics/aind-ephys-curation) labels the units:
 
-- quality-metric thresholds (`curation_qc_thresholds_*`, by default on refractory period contamination, presence
+- quality-metric thresholds (`curation.qc_thresholds`, by default on refractory period contamination, presence
   ratio and amplitude cutoff), stored as the `default_qc` property (`True`/`False`)
 - noise, MUA or SUA classification with the
   [UnitRefine](https://www.biorxiv.org/content/10.1101/2025.03.30.645770v1.full) pretrained classifiers, stored as
@@ -133,16 +134,15 @@ session read in place on S3, of which only the metadata files are staged). Recor
 ### NWB export
 
 - `NWB_LFP` ([aind-ecephys-nwb](https://github.com/AllenNeuralDynamics/aind-ecephys-nwb)) computes the LFP of each
-  stream (one task per stream)
-  as soon as job dispatch is done, in parallel with the per-job steps (when `nwb_ecephys_write_lfp` is on, the
+  stream, one task per stream, as soon as job dispatch is done, in parallel with the per-job steps (when `nwb_ecephys.write_lfp` is on, the
   default).
 - `NWB_ECEPHYS` writes session and subject information, the ecephys metadata, the LFP and, optionally, raw data
-  (`nwb_ecephys_write_raw`, default off).
+  (`nwb_ecephys.write_raw`, default off).
 - [aind-units-nwb](https://github.com/AllenNeuralDynamics/aind-units-nwb) (`NWB_UNITS`) adds the sorted and curated
   units to these files, from each job's analyzer (read in place) and unit labels.
 
 There is one NWB file per block/segment, containing all the streams (probes) of that block/segment. The backend is
-Zarr by default (`nwb_ecephys_backend`: `zarr` or `hdf5`). Published to `nwb/`.
+Zarr by default (`nwb_ecephys.backend`: `zarr` or `hdf5`). Published to `nwb/`.
 
 ### Provenance
 
@@ -159,7 +159,7 @@ Zarr by default (`nwb_ecephys_backend`: `zarr` or `hdf5`). Published to `nwb/`.
 The pipeline does not write Nextflow run reports by default. Ask for them on the command line, e.g.:
 
 ```bash
-nextflow run main.nf -profile docker --input samplesheet.csv \
+nextflow run pipeline/main.nf -profile docker --input samplesheet.csv \
     -with-report results/nextflow/report.html -with-timeline results/nextflow/timeline.html \
     -with-trace results/nextflow/trace.txt -with-dag results/nextflow/dag.html
 ```

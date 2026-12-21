@@ -5,6 +5,7 @@ process EPHYS_CURATION {
 
     input:
     tuple val(meta), val(postprocessed)   // the analyzer's location (opened in place, not staged; the labels are written into it)
+    val(step_params)    // the step's parameters: the JSON text of its params.json (workflows/aind_ephys.nf stepParams)
 
     output:
     // the job's curation, in one item: the unit labels, the curation summary and the curated sorting (+ curation.json)
@@ -20,24 +21,19 @@ process EPHYS_CURATION {
     """
     #!/usr/bin/env bash
     set -e
+    export OMP_NUM_THREADS=${task.cpus} MKL_NUM_THREADS=${task.cpus} OPENBLAS_NUM_THREADS=${task.cpus} NUMBA_NUM_THREADS=${task.cpus}
+
+    cat > params.json <<'PARAMS_EOF'
+${step_params}
+PARAMS_EOF
 
     echo "[${task.tag}] running curation.py..."
     curation.py \\
+        --params params.json \\
         --postprocessed '${postprocessed}' \\
         --n-jobs ${task.cpus} \\
         --pipeline-url ${workflow.manifest.homePage} \\
-        --pipeline-version '${workflow.manifest.version}' \\
-        --global_job_kwargs.chunk_duration '${params.global_job_kwargs_chunk_duration}' \\
-        --global_job_kwargs.progress_bar '${params.global_job_kwargs_progress_bar}' \\
-        --global_job_kwargs.mp_context '${params.global_job_kwargs_mp_context}' \\
-        --qc_thresholds.rp_contamination.less '${params.curation_qc_thresholds_rp_contamination_less}' \\
-        --qc_thresholds.presence_ratio.greater '${params.curation_qc_thresholds_presence_ratio_greater}' \\
-        --qc_thresholds.amplitude_cutoff.less '${params.curation_qc_thresholds_amplitude_cutoff_less}' \\
-        --unitrefine.noise_neural_classifier '${params.curation_unitrefine_noise_neural_classifier}' \\
-        --unitrefine.sua_mua_classifier '${params.curation_unitrefine_sua_mua_classifier}' \\
-        --noise_strategy '${params.curation_noise_strategy}' \\
-        --slay.template_similarity.templates_diff '${params.curation_slay_template_similarity_templates_diff}' \\
-        --slay.slay.slay_threshold '${params.curation_slay_slay_slay_threshold}'
+        --pipeline-version '${workflow.manifest.version}'
 
     echo "[${task.tag}] completed!"
     """

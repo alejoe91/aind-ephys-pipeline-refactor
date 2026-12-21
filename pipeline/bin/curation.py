@@ -55,39 +55,9 @@ DEFAULT_CURATION_DICT = {
 MAX_MISSING_BOMBCELL_METRICS = 2
 
 
-def value(text):
-    """A parameter value as given on the command line: null, true/false, a number, or text."""
-    if text == "null":
-        return None
-    if text in ("true", "false"):
-        return text == "true"
-    for number in (int, float):
-        try:
-            return number(text)
-        except ValueError:
-            pass
-    return text
-
-
-def listval(values):
-    """A list parameter; None when the list was given as null."""
-    return None if values == [None] else values
-
-
 cli = argparse.ArgumentParser(description="curation step of the AIND ephys pipeline", allow_abbrev=False)
 cli.add_argument("--postprocessed", dest="postprocessed", nargs="+", required=True)
-# step parameters: one flag per value (defaults in nextflow.config)
-cli.add_argument("--qc_thresholds.rp_contamination.less", type=value, required=True)
-cli.add_argument("--qc_thresholds.presence_ratio.greater", type=value, required=True)
-cli.add_argument("--qc_thresholds.amplitude_cutoff.less", type=value, required=True)
-cli.add_argument("--unitrefine.noise_neural_classifier", type=value, required=True)
-cli.add_argument("--unitrefine.sua_mua_classifier", type=value, required=True)
-cli.add_argument("--noise_strategy", type=value, required=True)
-cli.add_argument("--slay.template_similarity.templates_diff", type=value, required=True)
-cli.add_argument("--slay.slay.slay_threshold", type=value, required=True)
-cli.add_argument("--global_job_kwargs.chunk_duration", type=value, required=True)
-cli.add_argument("--global_job_kwargs.progress_bar", type=value, required=True)
-cli.add_argument("--global_job_kwargs.mp_context", type=value, required=True)
+cli.add_argument("--params", dest="params", required=True)   # this step's parameters (params.json written by the module)
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli.add_argument("--pipeline-url", dest="pipeline_url", required=True)   # recorded as the code URL in the processing metadata
 cli.add_argument("--pipeline-version", dest="pipeline_version", required=True)   # recorded as the code version
@@ -113,6 +83,16 @@ def create_mock_results(recording_name, include_qc=True, include_classifier=True
     if include_classifier:
         mock_df = pd.DataFrame()
         mock_df.to_csv(results_folder / f"unit_classifier_{recording_name}.csv")
+
+
+def is_placeholder(location):
+    """True if location (a path or an S3 URI) holds the placeholder postprocessing writes when sorting failed."""
+    if "://" in location:
+        import fsspec
+
+        fs, path = fsspec.core.url_to_fs(location)
+        return exit_codes.retry_transient(fs.exists, f"{path}/placeholder.npy")
+    return (Path(location) / "placeholder.npy").is_file()
 
 
 def check_unitrefine_metrics(noise_neural_classifier, sua_mua_classifier, metrics):
@@ -194,121 +174,10 @@ def run() -> None:
     curation_notes = ""
     t_curation_start_all = time.perf_counter()
 
-    args = vars(cli_args)
-    global_job_kwargs = {
-        "chunk_duration": args["global_job_kwargs.chunk_duration"],
-        "progress_bar": args["global_job_kwargs.progress_bar"],
-        "mp_context": args["global_job_kwargs.mp_context"],
-    }
-    curation_params = {
-        "job_kwargs": {},
-        "qc_thresholds": {
-            "rp_contamination": {
-                "less": args["qc_thresholds.rp_contamination.less"],
-            },
-            "presence_ratio": {
-                "greater": args["qc_thresholds.presence_ratio.greater"],
-            },
-            "amplitude_cutoff": {
-                "less": args["qc_thresholds.amplitude_cutoff.less"],
-            },
-        },
-        "unitrefine": {
-            "noise_neural_classifier": args["unitrefine.noise_neural_classifier"],
-            "sua_mua_classifier": args["unitrefine.sua_mua_classifier"],
-        },
-        # Bombcell thresholds: a fixed set of criteria (bombcell_label_units uses exactly the ones given)
-        "bombcell": {
-            "noise": {
-                "num_positive_peaks": {
-                    "greater": None,
-                    "less": 2,
-                },
-                "num_negative_peaks": {
-                    "greater": None,
-                    "less": 1,
-                },
-                "peak_to_trough_duration": {
-                    "greater": 0.0001,
-                    "less": 0.00115,
-                },
-                "waveform_baseline_flatness": {
-                    "greater": None,
-                    "less": 0.5,
-                },
-                "peak_after_to_trough_ratio": {
-                    "greater": None,
-                    "less": 0.8,
-                },
-                "exp_decay": {
-                    "greater": 0.01,
-                    "less": 0.1,
-                },
-            },
-            "mua": {
-                "amplitude_median": {
-                    "greater": 30,
-                    "less": None,
-                    "abs": True,
-                },
-                "snr": {
-                    "greater": 5,
-                    "less": None,
-                },
-                "amplitude_cutoff": {
-                    "greater": None,
-                    "less": 0.2,
-                },
-                "num_spikes": {
-                    "greater": 300,
-                    "less": None,
-                },
-                "rp_contamination": {
-                    "greater": None,
-                    "less": 0.1,
-                },
-                "presence_ratio": {
-                    "greater": 0.7,
-                    "less": None,
-                },
-                "drift_ptp": {
-                    "greater": None,
-                    "less": 100,
-                },
-            },
-            "non-somatic": {
-                "peak_before_to_trough_ratio": {
-                    "greater": None,
-                    "less": 3,
-                },
-                "peak_before_width": {
-                    "greater": 0.00015,
-                    "less": None,
-                },
-                "trough_width": {
-                    "greater": 0.0002,
-                    "less": None,
-                },
-                "peak_before_to_peak_after_ratio": {
-                    "greater": None,
-                    "less": 3,
-                },
-                "main_peak_to_trough_ratio": {
-                    "greater": None,
-                    "less": 0.8,
-                },
-            },
-        },
-        "noise_strategy": args["noise_strategy"],
-        "slay": {
-            "template_similarity": {
-                "templates_diff": args["slay.template_similarity.templates_diff"],
-            },
-            "slay": {
-                "slay_threshold": args["slay.slay.slay_threshold"],
-            },
-        },
-    }
+    with open(cli_args.params, "r") as f:
+        full_params = json.load(f)
+    global_job_kwargs = full_params["global_job_kwargs"]
+    curation_params = full_params["curation"]
 
     N_JOBS = str(curation_params.get("n_jobs", "-1"))
     N_JOBS = int(N_JOBS) if not N_JOBS.startswith("0.") else float(N_JOBS)
@@ -343,17 +212,17 @@ def run() -> None:
 
         # opened writable: the unit labels are written into it (credentials for S3, never the anonymous fallback)
         backend_options = {"storage_options": {"anon": False}} if "://" in postprocessed_folder else None
-        try:
-            # only the extensions curation reads are loaded (below), never waveforms / principal_components
-            analyzer = exit_codes.retry_transient(
-                si.load, postprocessed_folder, load_extensions=False, backend_options=backend_options
-            )
-            logging.info(f"Curating recording: {recording_name}")
-        except Exception as e:
-            exit_codes.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
+        # a failed sort leaves postprocessing's placeholder instead of an analyzer: only then is the job skipped, any
+        # other failure to open the analyzer (a missing or unreadable location) fails the task
+        if is_placeholder(postprocessed_folder):
             logging.info(f"Spike sorting failed on {recording_name}. Skipping curation")
             create_mock_results(recording_name)
             continue
+        # only the extensions curation reads are loaded (below), never waveforms / principal_components
+        analyzer = exit_codes.retry_transient(
+            si.load, postprocessed_folder, load_extensions=False, backend_options=backend_options
+        )
+        logging.info(f"Curating recording: {recording_name}")
 
         n_units = int(len(analyzer.unit_ids))
 

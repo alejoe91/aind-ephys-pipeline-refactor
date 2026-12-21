@@ -110,8 +110,58 @@ def raise_if_retryable(exc, transient=True):
         raise exc
 
 
+def _container_cpu_seconds():
+    """CPU time used so far by every process of this container (cgroup v2, else v1), in seconds; None if neither is
+    readable (e.g. not in a container). Unlike Nextflow's %cpu, it includes the worker processes that SpikeInterface
+    starts with mp_context 'forkserver', which are never reaped back up to the task's main process."""
+    try:
+        with open("/sys/fs/cgroup/cpu.stat") as f:
+            for line in f:
+                key, value = line.split()
+                if key == "usage_usec":
+                    return int(value) / 1e6
+    except (OSError, ValueError):
+        pass
+    for path in ("/sys/fs/cgroup/cpuacct/cpuacct.usage", "/sys/fs/cgroup/cpu,cpuacct/cpuacct.usage"):
+        try:
+            with open(path) as f:
+                return int(f.read()) / 1e9
+        except (OSError, ValueError):
+            pass
+    return None
+
+
+def _task_cpus():
+    """The task's CPUs, as passed with --n-jobs (Nextflow task.cpus); None for the scripts that do not take it."""
+    for i, arg in enumerate(sys.argv):
+        try:
+            if arg == "--n-jobs":
+                return int(sys.argv[i + 1])
+            if arg.startswith("--n-jobs="):
+                return int(arg.split("=", 1)[1])
+        except (IndexError, ValueError):
+            return None
+    return None
+
+
+def _log_cpu_use(cpu_start, t_start):
+    """Log the CPU the script used: core-seconds, the average number of busy cores, and that against the task's
+    CPUs, e.g. 'TIME cpu: 21400 core-s over 2726 s = 7.9 cores on average of 16 requested (49%)'."""
+    cpu_end = _container_cpu_seconds()
+    if cpu_start is None or cpu_end is None:
+        return
+    wall = time.perf_counter() - t_start
+    used = cpu_end - cpu_start
+    cores = used / wall if wall > 0 else 0.0
+    cpus = _task_cpus()
+    of = f" of {cpus} requested ({100 * cores / cpus:.0f}%)" if cpus else ""
+    print(f"TIME cpu: {used:.0f} core-s over {wall:.0f} s = {cores:.1f} cores on average{of}", flush=True)
+
+
 def run(main):
-    """Run a script's main(); on failure, print the traceback and exit with the code for the failure."""
+    """Run a script's main(); on failure, print the traceback and exit with the code for the failure. Either way,
+    log the CPU the script used (all of its processes; see _container_cpu_seconds)."""
+    cpu_start, t_start = _container_cpu_seconds(), time.perf_counter()
     try:
         main()
     except (SystemExit, KeyboardInterrupt):
@@ -121,3 +171,8 @@ def run(main):
         traceback.print_exc()
         print(f"ERROR ({_LABEL[code]}, exit code {code}): {type(exc).__name__}: {exc}", file=sys.stderr)
         sys.exit(code)
+    finally:
+        try:
+            _log_cpu_use(cpu_start, t_start)
+        except Exception:
+            pass   # measuring must never change a task's outcome

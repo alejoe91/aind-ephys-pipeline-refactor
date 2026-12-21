@@ -14,6 +14,11 @@ import os
 # this is needed to limit the number of scipy threads
 # and let spikeinterface handle parallelization
 os.environ["OPENBLAS_NUM_THREADS"] = "1"
+# numba's threads (correlograms, template similarity) sized by the task's CPUs instead of every core of the host;
+# read before numba is imported (by spikeinterface), which fixes its thread pool size at import
+_task_cpus = argparse.ArgumentParser(add_help=False)
+_task_cpus.add_argument("--n-jobs", dest="n_jobs", type=int)
+os.environ["NUMBA_NUM_THREADS"] = str(max(1, _task_cpus.parse_known_args()[0].n_jobs or 1))
 
 import sys
 import numpy as np
@@ -22,7 +27,9 @@ import shutil
 import json
 import time
 import logging
+from contextlib import contextmanager
 from datetime import datetime, timedelta
+from threadpoolctl import threadpool_limits
 
 # SPIKEINTERFACE
 import spikeinterface as si
@@ -38,29 +45,6 @@ from aind_data_schema.components.identifiers import Code
 from aind_data_schema_models.process_names import ProcessName
 
 
-def value(text):
-    """A parameter value as given on the command line: null, true/false, a number, or text."""
-    if text == "null":
-        return None
-    if text in ("true", "false"):
-        return text == "true"
-    for number in (int, float):
-        try:
-            return number(text)
-        except ValueError:
-            pass
-    return text
-
-
-def listval(values):
-    """A list parameter; None when the list was given as null."""
-    return None if values == [None] else values
-
-
-# extensions without parameters, always computed (postprocessing_extensions lists the others)
-ALWAYS_COMPUTED = ("templates", "spike_amplitudes", "amplitude_scalings", "valid_unit_periods")
-
-
 cli = argparse.ArgumentParser(description="postprocessing step of the AIND ephys pipeline", allow_abbrev=False)
 cli.add_argument("--session", dest="session", required=True)
 cli.add_argument("--job", dest="job", nargs="+", required=True)
@@ -68,27 +52,7 @@ cli.add_argument("--preprocessed", dest="preprocessed", nargs="+", required=True
 cli.add_argument("--binary", dest="binary", nargs="*", default=[])
 cli.add_argument("--motion", dest="motion", nargs="*", default=[])
 cli.add_argument("--spikesorted", dest="spikesorted", nargs="+", required=True)
-# step parameters: one flag per value (defaults in nextflow.config)
-cli.add_argument("--use_motion_corrected", type=value, required=True)
-cli.add_argument("--sparsity.method", type=value, required=True)
-cli.add_argument("--sparsity.radius_um", type=value, required=True)
-cli.add_argument("--duplicate_threshold", type=value, required=True)
-cli.add_argument("--return_in_uV", type=value, required=True)
-cli.add_argument("--extensions", dest="extensions", nargs="+", required=True)   # postprocessing_extensions
-cli.add_argument("--extensions.noise_levels.random_slices_kwargs.chunk_size", type=value, required=True)
-cli.add_argument("--extensions.waveforms.ms_before", type=value, required=True)
-cli.add_argument("--extensions.waveforms.ms_after", type=value, required=True)
-cli.add_argument("--extensions.template_similarity.method", type=value, required=True)
-cli.add_argument("--extensions.isi_histograms.window_ms", type=value, required=True)
-cli.add_argument("--extensions.isi_histograms.bin_ms", type=value, required=True)
-cli.add_argument("--extensions.spike_locations.method", type=value, required=True)
-cli.add_argument("--extensions.template_metrics.include_multi_channel_metrics", type=value, required=True)
-cli.add_argument("--extensions.quality_metrics.metric_names", type=value, nargs="+", required=True)
-cli.add_argument("--extensions.quality_metrics.metric_params.silhouette.method", type=value, nargs="+", required=True)
-cli.add_argument("--preprocessing.motion_correction.apply", type=value, required=True)   # preprocessing_motion_apply
-cli.add_argument("--global_job_kwargs.chunk_duration", type=value, required=True)
-cli.add_argument("--global_job_kwargs.progress_bar", type=value, required=True)
-cli.add_argument("--global_job_kwargs.mp_context", type=value, required=True)
+cli.add_argument("--params", dest="params", required=True)   # this step's parameters (params.json written by the module)
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli.add_argument("--pipeline-url", dest="pipeline_url", required=True)   # recorded as the code URL in the processing metadata
 cli.add_argument("--pipeline-version", dest="pipeline_version", required=True)   # recorded as the code version
@@ -96,78 +60,35 @@ cli_args = cli.parse_args()
 
 # Nextflow stages every input into the task directory; outputs are written there too
 data_folder = Path(".")
+
+
+@contextmanager
+def timed(step):
+    """Log how long a step of one recording's postprocessing took."""
+    t_start = time.perf_counter()
+    yield
+    logging.info(f"\t\tTIME {step}: {time.perf_counter() - t_start:.1f} s")
+
+
+def log_extension_times(sorting_analyzer, extension_names):
+    """Log each computed extension's own runtime (recorded by SpikeInterface); the extensions computed in one shared
+    pass over the recording (spike amplitudes, spike locations, amplitude scalings) carry that pass's runtime."""
+    for name in extension_names:
+        ext = sorting_analyzer.get_extension(name)
+        if ext is None or ext.run_info.get("runtime_s") is None:
+            continue
+        shared = " (shared pass over the recording)" if getattr(ext, "use_nodepipeline", False) else ""
+        logging.info(f"\t\tTIME   {name}: {ext.run_info['runtime_s']:.1f} s{shared}")
 results_folder = Path(".")
 scratch_folder = Path("scratch")
 scratch_folder.mkdir(exist_ok=True)
 
 def run() -> None:
     """Entrypoint for the postprocessing step."""
-    args = vars(cli_args)
-    global_job_kwargs = {
-        "chunk_duration": args["global_job_kwargs.chunk_duration"],
-        "progress_bar": args["global_job_kwargs.progress_bar"],
-        "mp_context": args["global_job_kwargs.mp_context"],
-    }
-    # the preprocessing motion correction parameters (interpolate_motion_kwargs is {} in the defaults)
-    motion_correction_params = {
-        "apply": args["preprocessing.motion_correction.apply"],
-        "interpolate_motion_kwargs": {},
-    }
-    postprocessing_params = {
-        "job_kwargs": {},
-        "use_motion_corrected": args["use_motion_corrected"],
-        "sparsity": {
-            "method": args["sparsity.method"],
-            "radius_um": args["sparsity.radius_um"],
-        },
-        "duplicate_threshold": args["duplicate_threshold"],
-        "return_in_uV": args["return_in_uV"],
-        "extensions": {
-            "random_spikes": {},
-            "noise_levels": {
-                "random_slices_kwargs": {
-                    "chunk_size": args["extensions.noise_levels.random_slices_kwargs.chunk_size"],
-                },
-            },
-            "waveforms": {
-                "ms_before": args["extensions.waveforms.ms_before"],
-                "ms_after": args["extensions.waveforms.ms_after"],
-            },
-            "templates": {},
-            "spike_amplitudes": {},
-            "template_similarity": {
-                "method": args["extensions.template_similarity.method"],
-            },
-            "correlograms": {},
-            "isi_histograms": {
-                "window_ms": args["extensions.isi_histograms.window_ms"],
-                "bin_ms": args["extensions.isi_histograms.bin_ms"],
-            },
-            "unit_locations": {},
-            "spike_locations": {
-                "method": args["extensions.spike_locations.method"],
-            },
-            "template_metrics": {
-                "include_multi_channel_metrics": args["extensions.template_metrics.include_multi_channel_metrics"],
-            },
-            "principal_components": {},
-            "amplitude_scalings": {},
-            "valid_unit_periods": {},
-            "quality_metrics": {
-                "metric_names": listval(args["extensions.quality_metrics.metric_names"]),
-                "metric_params": {
-                    "silhouette": {
-                        "method": listval(args["extensions.quality_metrics.metric_params.silhouette.method"]),
-                    },
-                },
-            },
-        },
-    }
-    # only the extensions listed in postprocessing_extensions are computed, plus those without parameters
-    postprocessing_params["extensions"] = {
-        name: ext for name, ext in postprocessing_params["extensions"].items()
-        if name in cli_args.extensions or name in ALWAYS_COMPUTED
-    }
+    with open(cli_args.params, "r") as f:
+        full_params = json.load(f)
+    postprocessing_params = full_params["postprocessing"]
+    motion_correction_params = full_params["preprocessing"]["motion_correction"]
 
     USE_MOTION_CORRECTED = postprocessing_params.pop("use_motion_corrected", False)
     N_JOBS = postprocessing_params.pop("n_jobs", -1)
@@ -191,7 +112,8 @@ def run() -> None:
         N_JOBS = TASK_CPUS
 
     ecephys_session_folders = [
-        p for p in map(Path, [cli_args.session]) if "ecephys" in p.name.lower() or "behavior" in p.name.lower()
+        # not staged when the session has no metadata files (e.g. NWB input)
+        p for p in map(Path, [cli_args.session]) if p.is_dir() and ("ecephys" in p.name.lower() or "behavior" in p.name.lower())
     ]
     ecephys_session_folder = None
     if len(ecephys_session_folders) == 1:
@@ -205,11 +127,11 @@ def run() -> None:
     logging.info(f"\tUSE_MOTION_CORRECTED: {USE_MOTION_CORRECTED}")
     logging.info(f"\tMAX_SPIKES_PER_UNIT: {MAX_SPIKES_PER_UNIT}")
     logging.info(f"\tADDITIONAL_EXTENSIONS: {ADDITIONAL_EXTENSIONS}")
-    logging.info(f"\tN_JOBS: {N_JOBS}")
+    logging.info(f"\tN_JOBS: {N_JOBS} (numba threads: {os.environ['NUMBA_NUM_THREADS']})")
 
     data_process_prefix = "data_process_postprocessing"
 
-    job_kwargs = {**global_job_kwargs, **postprocessing_params.pop("job_kwargs", {})}
+    job_kwargs = {**full_params["global_job_kwargs"], **postprocessing_params.pop("job_kwargs", {})}
     job_kwargs["n_jobs"] = N_JOBS
     si.set_global_job_kwargs(**job_kwargs)
 
@@ -322,18 +244,21 @@ def run() -> None:
             mock_array = np.array([], dtype=bool)
             np.save(postprocessing_output_folder / "placeholder.npy", mock_array)
             continue
+        logging.info(f"\t\tTIME loading the recording and sorting: {time.perf_counter() - t_postprocessing_start:.1f} s")
 
         # First, we create a full sorting analyzer with the binary recording and all units,
         # this is needed to compute sparsity and some extensions that are needed for de-duplication
         # (e.g. random_spikes and templates)
         logging.info(f"\tCreating sorting analyzer")
         return_in_uV = postprocessing_params.get("return_in_uV", True)
-        sorting_analyzer_full = si.create_sorting_analyzer(
-            sorting=sorting, recording=recording_bin, sparse=True, return_in_uV=return_in_uV, **sparsity_params
-        )
+        with timed("full sorting analyzer (sparsity)"):
+            sorting_analyzer_full = si.create_sorting_analyzer(
+                sorting=sorting, recording=recording_bin, sparse=True, return_in_uV=return_in_uV, **sparsity_params
+            )
 
         # now postprocess
-        extension_dict = postprocessing_params.get("extensions", {})
+        # an extension set to null is not computed
+        extension_dict = {name: ext for name, ext in postprocessing_params.get("extensions", {}).items() if ext is not None}
         required_extensions = ["random_spikes", "templates"]
         for req in required_extensions:
             if req not in extension_dict:
@@ -342,10 +267,11 @@ def run() -> None:
                 )
         extensions_for_duplication = {ext: extension_dict[ext] for ext in required_extensions}
         if postprocessing_params.get("duplicate_threshold") is not None:
-            sorting_analyzer_full.compute(extensions_for_duplication)
-            sorting_deduplicated = sc.remove_redundant_units(
-                sorting_analyzer_full, duplicate_threshold=postprocessing_params["duplicate_threshold"]
-            )
+            with timed("de-duplication (random spikes, templates, redundant units)"):
+                sorting_analyzer_full.compute(extensions_for_duplication)
+                sorting_deduplicated = sc.remove_redundant_units(
+                    sorting_analyzer_full, duplicate_threshold=postprocessing_params["duplicate_threshold"]
+                )
             logging.info(
                 f"\tNumber of original units: {len(sorting.unit_ids)} -- "
                 f"Number of units after de-duplication: {len(sorting_deduplicated.unit_ids)}"
@@ -376,17 +302,18 @@ def run() -> None:
 
         # Create a sorting analyzer in binary_folder in scratch
         # this prevents issues with shared memory sizes
-        sorting_analyzer = si.create_sorting_analyzer(
-            sorting=sorting_deduplicated,
-            recording=recording,
-            # format="zarr",
-            # folder=postprocessing_output_folder,
-            format="binary_folder",
-            folder=scratch_folder / "tmp_analyzer",
-            sparse=True,
-            return_scaled=return_in_uV,
-            sparsity=sparsity,
-        )
+        with timed("sorting analyzer"):
+            sorting_analyzer = si.create_sorting_analyzer(
+                sorting=sorting_deduplicated,
+                recording=recording,
+                # format="zarr",
+                # folder=postprocessing_output_folder,
+                format="binary_folder",
+                folder=scratch_folder / "tmp_analyzer",
+                sparse=True,
+                return_scaled=return_in_uV,
+                sparsity=sparsity,
+            )
 
         if recording_tmp is not None:
             logging.info(f"\tSetting temporary binary recording")
@@ -409,17 +336,33 @@ def run() -> None:
                     extension_dict.pop(ext_name)
 
 
-        if len(extension_dict) > 0:
-            logging.info(f"\tComputing postprocessing extensions: {list(extension_dict.keys())}")
-            sorting_analyzer.compute(extension_dict)
+        # principal components are computed on their own, in this process with one math-library thread: with several
+        # jobs, SpikeInterface starts a new pool of worker processes for every unit to fit its channels' PCA models,
+        # which took most of its time (13 min for 626 units at 16 jobs); one job with one thread gives identical
+        # results (the workers also use one thread each) and was 6.7x faster in a local benchmark
+        pca_params = extension_dict.get("principal_components")
+        other_extensions = {name: ext for name, ext in extension_dict.items() if name != "principal_components"}
+
+        if len(other_extensions) > 0:
+            logging.info(f"\tComputing postprocessing extensions: {list(other_extensions.keys())}")
+            with timed("extensions"):
+                sorting_analyzer.compute(other_extensions)
+            log_extension_times(sorting_analyzer, other_extensions)
+
+        if pca_params is not None:
+            logging.info("\tComputing principal components (1 job, 1 thread)")
+            with timed("principal_components"), threadpool_limits(limits=1):
+                sorting_analyzer.compute("principal_components", **pca_params, n_jobs=1)
 
         if quality_metrics_ext_params is not None:
             logging.info("\tComputing quality metrics")
-            _ = sorting_analyzer.compute("quality_metrics", **quality_metrics_ext_params)
+            with timed("quality metrics"):
+                _ = sorting_analyzer.compute("quality_metrics", **quality_metrics_ext_params)
 
         # save as zarr and delete tmp_analyzer
         logging.info("\tSaving SortingAnalyzer to zarr")
-        sorting_analyzer = sorting_analyzer.save_as(format="zarr", folder=postprocessing_output_folder)
+        with timed("saving to zarr"):
+            sorting_analyzer = sorting_analyzer.save_as(format="zarr", folder=postprocessing_output_folder)
         try:
             shutil.rmtree(scratch_folder / "tmp_analyzer")
         except:

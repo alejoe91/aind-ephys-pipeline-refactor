@@ -7,13 +7,55 @@ All notable changes to the pipeline are documented in this file. The format is b
 Alignment with the 1.5.3 pipeline: one sample sheet row per session, the job dispatch step is back, and the step code
 is rebased on the 1.5.3 step pins.
 
+### Parameters: the 1.5 layout is back
+
+The flat, prefixed parameters (`kilosort4_batch_size`, `preprocessing_filter_type`, ...) mentioned below are replaced
+by the 1.5 parameters, nested by step. The flat names below are those of the earlier refactor.
+
+- The pipeline's Nextflow files are in `pipeline/` (Code Ocean's layout): run `nextflow run pipeline/main.nf`.
+- Every parameter and its default is in `pipeline/assets/default_params.json` (the 1.5.3 `default_params.json`, all
+  ~380 values instead of 86), described and validated by `pipeline/nextflow_schema.json` (the 1.5.3
+  `default_params_schema.json`, plus `input` and `input_url`). A 1.5 parameter file runs as it is.
+- Set a value with its dotted name (`--preprocessing.filter_type bandpass`,
+  `--spikesorting.kilosort4.sorter.batch_size 30000`) or with a nested `-params-file`, both merged over the defaults
+  key by key. Text values are converted to the schema's types (lists as comma-separated text, objects as JSON text).
+- The sorter is `spikesorting.sorter` (`--spikesorting.sorter kilosort25`); `--sorter` is gone.
+- Each step gets its own sections (and `global_job_kwargs`) as a `params.json` in its task directory, read by its
+  script as the 1.5 step code did, instead of one flag per value; only those sections are in the task's hash, so
+  changing a step's parameters reruns only that step and the ones after it on `-resume`. `provenance.json` records
+  every parameter.
+- The steps read again every value of their section that the refactor had hard-coded or left to the library: the
+  default preprocessing pipeline settings and `custom_preprocessing_pipeline`, the whole `sorter` section of each
+  sorter (passed to `run_sorter`), every postprocessing extension and metric parameter, the Bombcell thresholds, the
+  visualization settings and `results_collector.process_name`. With the defaults the values are the ones used before,
+  except DARTsort, which gets `matching_threshold` 6.0, `initial_threshold` 9.0, `subsampling_presence` 0.025 and
+  `postprocessing: agglomerate_and_clean` from the 1.5 defaults instead of DARTsort's own.
+- `postprocessing.extensions` is the 1.5 dict again: an extension set to `null` is not computed (replaces
+  `postprocessing_extensions`).
+- Keys of the 1.5 parameters that this pipeline does not use (`job_dispatch.debug`, `streaming`, ...: the sample
+  sheet replaced them; `logging`; `nwb_ecephys.lfp`; the `pipeline_*_path` keys) are accepted and ignored,
+  marked `"hidden": true` in the schema.
+- `spikesorting.dartsort.tmpdir_parent` defaults to `scratch` (the task's own folder), as below.
+- `curation.slay` uses SpikeInterface's step and parameter names: `template_similarity.template_diff_thresh` (was
+  `templates_diff`) and `slay_score` (was `slay`). The old names did not match `compute_merge_unit_groups`' steps, so
+  they were ignored, in 1.5.3 too, and SpikeInterface's defaults applied (0.25 and 0.5). The pipeline's values now
+  apply: template difference below 0.35 and SLAy score above 0.4, so SLAy suggests more merges. A parameter file
+  with the old names fails validation.
+- The Code Ocean App Panel, `.codeocean/app-panel.json`, is generated from the schema and the defaults by
+  `tests/build_app_panel.py` (one field per value, named by its dotted path); CI checks it is up to date.
+  `tests/export_default_params.py` is removed: `tests/check_*_params.py` read `pipeline/assets/default_params.json`.
+
 ### Changed
 
 - The sample sheet has one row per session: `id,input,path,skip_streams,start,end` (`assets/schema_input.json`).
   `input` is `aind`, `spikeglx`, `openephys` or `nwb`; `path` is the session folder (`s3://` or an absolute path) or
   the `.nwb` file; `skip_streams` is a `;`-separated list of substrings, and streams whose name contains one of them
-  are not processed; `start` / `end` (seconds) apply to every stream. A run takes exactly one row (the pipeline stops
-  otherwise); several sessions per run are planned.
+  are not processed; `start` / `end` (seconds) apply to every stream.
+- Several sessions per run: every row is processed, each with its own job dispatch, AIND metadata, QC report, NWB
+  files and provenance (the session-level steps grouped per row). With several rows each session's results are
+  under `<outputDir>/<id>/`; with one row the layout is unchanged.
+- `input` `spikeinterface`: a recording saved by SpikeInterface, loaded with `si.load` (job dispatch's
+  `reader_type: spikeinterface`; the other `spikeinterface_info` readers are not ported).
 - `NWB_LFP` runs once per stream (job dispatch's jobs grouped by stream), so the probes' LFP is computed in
   parallel.
 - Job dispatch (`EPHYS_JOB_DISPATCH`, `bin/job_dispatch.py`, a port of aind-ephys-job-dispatch) replaces the per-row
@@ -46,6 +88,20 @@ is rebased on the 1.5.3 step pins.
 - `manifest.version` is 1.5.3, the tag of the container images.
 - New `codeocean` profile: only the Figpack environment (`FIGPACK_API_KEY`, `FIGPACK_BUCKET`, `FIGPACK_UPLOAD`) for
   AWS Batch, which has no `envWhitelist`, as in the 1.5 pipeline.
+- A failed copy of an analyzer to `postprocessed/` no longer stops the run (`ignoreErrors` on that output in
+  `main.nf`). Nextflow retries a failed folder copy by deleting the half-copied folder first, and Code Ocean's results
+  bucket does not allow deletes, so one failed object copy aborted every running task. The failure is now logged
+  ("Failed to publish file") and that probe's published analyzer is incomplete; the later steps read the analyzer
+  from the work directory and are unaffected.
+- Postprocessing computes the principal components on their own, with one job and one math-library thread
+  (`bin/postprocessing.py`). With several jobs, SpikeInterface 0.105.4 starts a new pool of worker processes for
+  every unit, which took 13 of postprocessing's 45 minutes on a 626-unit probe; one job gives identical results and
+  was 6.7x faster in a local benchmark. Its time is logged as `TIME principal_components`.
+- Every script logs the CPU it used, at the end of its log: `TIME cpu: <core-s> over <s> = <cores> cores on average
+  of <task CPUs> requested` (`exit_codes.run` in `bin/exit_codes.py`). It is read from the container's own CPU counter
+  (cgroup), so it includes the worker processes that SpikeInterface starts with `mp_context` `forkserver`, which
+  Nextflow's `%cpu` (trace, report) misses: for preprocessing, postprocessing, the NWB steps, QC and the CPU sorters,
+  `%cpu` understates the CPU used.
 
 ### Removed
 
@@ -53,6 +109,25 @@ is rebased on the 1.5.3 step pins.
 - The per-row planner: `EPHYS_PLAN`, `bin/plan_jobs.py` and `bin/recording_jobs.py`.
 - The sample sheet columns `format` (now `input`) and `stream` (now `skip_streams`).
 - `preprocessing_motion_win_step_norm` and `preprocessing_motion_win_scale_norm`.
+
+### Added
+
+- One session without a sample sheet: `--input` is optional. Without it, the session at `--input_url` (an `s3://` URI
+  or an absolute path) or else at the `DATA_PATH` environment variable is processed, in the format
+  `job_dispatch.input` (visible and used again, `aind` by default). On Code Ocean the data asset is mounted as `input`
+  and its S3 location arrives as `--input_url`. The App Panel has no sample sheet field anymore, and
+  `job_dispatch.input` is its second field.
+
+### Fixed
+
+- Curation reported any failure to open an analyzer as "Spike sorting failed" and went on. It now skips a job only
+  when postprocessing left its placeholder (`placeholder.npy`, a failed sort); any other failure fails the task.
+- Local runs (Docker, Apptainer): curation skipped every recording ("Spike sorting failed") and wrote no `curated/`.
+  It opens each analyzer in place, from another task's work folder, which its container did not mount. A local work
+  directory is now mounted whole into every task (`conf/base.config`); QC, visualization and NWB units saw it only
+  because their other inputs happened to span it. On AWS Batch the analyzers are `s3://` URIs, unchanged.
+- Postprocessing crashed on NWB input (`No such file or directory: 'ecephys_session'`): no metadata files are staged
+  for it, so the folder does not exist.
 
 ## [Unreleased]
 
@@ -118,10 +193,11 @@ Refactor of the pipeline into the nf-core layout: how the pipeline is laid out, 
   image of every process is set in one place, the `CONTAINERS`
   section of `nextflow.config`, instead of in each module.
 - Exactly one compute label per process in `conf/base.config`, which sets its CPUs, memory, time and GPU:
-  `process_single` (1 CPU, 8 GB), `process_low` (4, 32 GB), `process_medium` (8, 64 GB), `process_high` (16, 64 GB),
-  `process_gpu` (8, 30 GB, 1 GPU), each step on the smallest label that holds its peak memory in a full-session run
-  (curation, visualization and quality control on `process_single`, NWB ecephys on `process_low`, NWB LFP on
-  `process_high`). Each step that runs parallel jobs is given its task's CPUs as an argument (`--n-jobs ${task.cpus}`)
+  `process_single` (1 CPU, 8 GB), `process_single_memory` (1, 16 GB), `process_low` (4, 32 GB), `process_medium`
+  (8, 64 GB), `process_high` (16, 64 GB), `process_gpu` (8, 30 GB, 1 GPU), each step on the smallest label that holds
+  its peak memory in a full-session run (curation and visualization on `process_single`, NWB units on
+  `process_single_memory`, NWB ecephys on `process_low`, quality control on `process_medium` for its saturation
+  check, NWB LFP on `process_high`). Each step that runs parallel jobs is given its task's CPUs as an argument (`--n-jobs ${task.cpus}`)
   instead of the `N_JOBS_EXT` environment variable; the results collector gets the pipeline URL and version as
   `--pipeline-url` / `--pipeline-version` instead of `PIPELINE_URL` / `PIPELINE_VERSION`. The modules no longer
   export `CODE_REPO` / `CODE_VERSION`; the steps record this pipeline's repository (`--pipeline-url`) as the code of
@@ -181,6 +257,14 @@ Refactor of the pipeline into the nf-core layout: how the pipeline is laid out, 
 - A sorting failure always fails its task, with the exit code that tells Nextflow whether to retry it.
 - Target Nextflow version: 25.10.4 (`manifest.nextflowVersion = '>=25.10.4'`); verified under its default (v1) and
   strict (v2) parsers.
+- Postprocessing sizes numba's threads (correlograms, template similarity) by the task's CPUs (`NUMBA_NUM_THREADS`)
+  instead of every core of the host, and logs how long each phase and each extension of a recording took (`TIME ...`
+  lines in the task log; SpikeInterface records an extension's runtime, and the extensions computed in one shared pass
+  over the recording carry that pass's runtime). The computed results are unchanged.
+- Every process caps the OpenMP, MKL, OpenBLAS and numba thread pools to its CPUs (`OMP_NUM_THREADS`,
+  `MKL_NUM_THREADS`, `OPENBLAS_NUM_THREADS`, `NUMBA_NUM_THREADS` = `task.cpus`, as in aind-ephys-pipeline#175 and
+  #178): by default each pool starts one thread per core of the host, not of the task, and tasks sharing an AWS
+  Batch instance oversubscribe its cores. PyTorch's CPU threads (Kilosort4, DARTsort) follow `OMP_NUM_THREADS`.
 
 ### Removed
 

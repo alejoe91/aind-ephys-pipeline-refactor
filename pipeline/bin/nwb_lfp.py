@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # nwb_lfp step of the AIND ephys pipeline (from aind-ecephys-nwb)
 # MIT License, Copyright (c) 2023 Allen Institute for Neural Dynamics (see LICENSE at the repository root)
-# The LFP of one stream, computed in parallel with the other streams: for each recording segment, the stream's
+# The LFP of one sample sheet row, computed in parallel with the other rows: for each recording segment, the row's
 # shanks are recombined into the stream, its LFP is computed (filtered and resampled from the wide-band signal, or taken
 # from the LFP stream; agar-probe re-reference, spatial subsampling, decimation, highpass) and saved as
 # lfp_<block>_<stream>_<recording>.zarr with its timestamps. NWB_ECEPHYS writes these into the NWB files.
@@ -29,32 +29,9 @@ lfp_save_chunk_duration = "30s"
 lfp_gap_tolerance_ms = 1
 
 
-def value(text):
-    """A parameter value as given on the command line: null, true/false, a number, or text."""
-    if text == "null":
-        return None
-    if text in ("true", "false"):
-        return text == "true"
-    for number in (int, float):
-        try:
-            return number(text)
-        except ValueError:
-            pass
-    return text
-
-
 cli = argparse.ArgumentParser(description="nwb_lfp step of the AIND ephys pipeline", allow_abbrev=False)
 cli.add_argument("--job", dest="job", nargs="+", required=True)   # the stream's job_<recording>.json files (all segments and shanks)
-# step parameters (the nwb_ecephys section; defaults in nextflow.config)
-cli.add_argument("--stub", type=value, required=True)
-cli.add_argument("--stub_seconds", type=value, required=True)
-cli.add_argument("--lfp_temporal_factor", type=value, required=True)
-cli.add_argument("--lfp_spatial_factor", type=value, required=True)
-cli.add_argument("--lfp_highpass_freq_min", type=value, required=True)
-cli.add_argument("--surface_channel_agar_probes_indices", type=value, required=True)
-cli.add_argument("--global_job_kwargs.chunk_duration", type=value, required=True)
-cli.add_argument("--global_job_kwargs.progress_bar", type=value, required=True)
-cli.add_argument("--global_job_kwargs.mp_context", type=value, required=True)
+cli.add_argument("--params", dest="params", required=True)   # this step's parameters, params.json written by the module
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli_args = cli.parse_args()
 
@@ -154,13 +131,14 @@ def compute_lfp(recording, recording_lfp, probe_name, temporal_factor, spatial_f
 
 def run() -> None:
     logging.basicConfig(level="INFO", stream=sys.stdout, format="%(message)s")
-    args = vars(cli_args)
-    global_job_kwargs = {key: args[f"global_job_kwargs.{key}"] for key in ("chunk_duration", "progress_bar", "mp_context")}
-    si.set_global_job_kwargs(**{**global_job_kwargs, "n_jobs": cli_args.n_jobs})
-    stub, stub_seconds = cli_args.stub, float(cli_args.stub_seconds)
-    temporal_factor = int(cli_args.lfp_temporal_factor)
-    spatial_factor = int(cli_args.lfp_spatial_factor)
-    highpass_freq_min = float(cli_args.lfp_highpass_freq_min)
+    with open(cli_args.params, "r") as f:
+        full_params = json.load(f)
+    nwb_ecephys_params = full_params["nwb_ecephys"]
+    si.set_global_job_kwargs(**{**full_params.get("global_job_kwargs", {}), "n_jobs": cli_args.n_jobs})
+    stub, stub_seconds = nwb_ecephys_params.get("stub", False), float(nwb_ecephys_params.get("stub_seconds", 10))
+    temporal_factor = int(nwb_ecephys_params.get("lfp_temporal_factor", 2))
+    spatial_factor = int(nwb_ecephys_params.get("lfp_spatial_factor", 4))
+    highpass_freq_min = float(nwb_ecephys_params.get("lfp_highpass_freq_min", 0.1))
 
     job_dicts = []
     for job_file in map(Path, cli_args.job):
@@ -215,7 +193,7 @@ def run() -> None:
         probe_name = probegroup.probes[0].name if probegroup is not None and len(probegroup.probes) == 1 else None
         recording_lfp, lfp_times_to_set = compute_lfp(
             recording, recording_lfp, probe_name, temporal_factor, spatial_factor, highpass_freq_min,
-            cli_args.surface_channel_agar_probes_indices,
+            nwb_ecephys_params.get("surface_channel_agar_probes_indices", None),
         )
 
         # saved compressed; the timestamps are added to the saved Zarr afterwards (times_seg<i>, read by SpikeInterface)

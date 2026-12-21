@@ -5,8 +5,10 @@ process NWB_LFP {
     label 'process_high'
 
     input:
-    tuple val(meta), path(jobs)   // the stream's job_<recording>.json files (one per segment and shank)
-    path data, stageAs: 'ecephys_data/*'         // the raw session (staged; empty when its streams are read in place by URI)
+    // the stream's job_<recording>.json files (one per segment and shank) and the row's raw session (empty when read
+    // in place)
+    tuple val(meta), path(jobs), path(data, stageAs: 'ecephys_data/*')
+    val(step_params)    // the step's parameters: the JSON text of its params.json (workflows/aind_ephys.nf stepParams)
 
     output:
     tuple val(meta), path('lfp_*.zarr', type: 'dir', arity: '1..*'), emit: lfp
@@ -15,20 +17,17 @@ process NWB_LFP {
     """
     #!/usr/bin/env bash
     set -e
+    export OMP_NUM_THREADS=${task.cpus} MKL_NUM_THREADS=${task.cpus} OPENBLAS_NUM_THREADS=${task.cpus} NUMBA_NUM_THREADS=${task.cpus}
+
+    cat > params.json <<'PARAMS_EOF'
+${step_params}
+PARAMS_EOF
 
     echo "[${task.tag}] running nwb_lfp.py..."
     nwb_lfp.py \\
+        --params params.json \\
         --job ${jobs} \\
-        --n-jobs ${task.cpus} \\
-        --global_job_kwargs.chunk_duration '${params.global_job_kwargs_chunk_duration}' \\
-        --global_job_kwargs.progress_bar '${params.global_job_kwargs_progress_bar}' \\
-        --global_job_kwargs.mp_context '${params.global_job_kwargs_mp_context}' \\
-        --stub '${params.nwb_ecephys_stub}' \\
-        --stub_seconds '${params.nwb_ecephys_stub_seconds}' \\
-        --lfp_temporal_factor '${params.nwb_ecephys_lfp_temporal_factor}' \\
-        --lfp_spatial_factor '${params.nwb_ecephys_lfp_spatial_factor}' \\
-        --lfp_highpass_freq_min '${params.nwb_ecephys_lfp_highpass_freq_min}' \\
-        --surface_channel_agar_probes_indices '${params.nwb_ecephys_surface_channel_agar_probes_indices}'
+        --n-jobs ${task.cpus}
 
     echo "[${task.tag}] completed!"
     """

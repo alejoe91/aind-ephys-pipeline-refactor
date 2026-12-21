@@ -14,7 +14,6 @@ Values are not compared: the pipeline deliberately overrides some defaults.
 
 import argparse
 import json
-import sys
 from pathlib import Path
 
 import spikeinterface
@@ -55,19 +54,12 @@ def main():
     parser.add_argument(
         "--params",
         type=Path,
-        default=None,
-        help="Path to the params JSON file to check (default: the pipeline defaults in "
-        "nextflow.config, exported with tests/export_default_params.py; needs Nextflow).",
+        default=REPO_ROOT / "pipeline" / "assets" / "default_params.json",
+        help="Path to the params JSON file to check (default: the pipeline defaults, pipeline/assets/default_params.json).",
     )
     args = parser.parse_args()
 
-    if args.params is None:
-        sys.path.insert(0, str(REPO_ROOT / "tests"))
-        from export_default_params import export_default_params
-
-        params = export_default_params()
-    else:
-        params = json.loads(args.params.read_text())
+    params = json.loads(args.params.read_text())
     spikesorting = params.get("spikesorting", {})
 
     print(f"Checking sorter params against SpikeInterface {spikeinterface.__version__} defaults...\n")

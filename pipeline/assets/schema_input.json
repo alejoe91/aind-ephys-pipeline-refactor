@@ -15,13 +15,13 @@
             },
             "input": {
                 "type": "string",
-                "enum": ["aind", "spikeglx", "openephys", "nwb"],
-                "errorMessage": "input must be one of: aind, spikeglx, openephys, nwb"
+                "enum": ["aind", "spikeglx", "openephys", "nwb", "spikeinterface"],
+                "errorMessage": "input must be one of: aind, spikeglx, openephys, nwb, spikeinterface"
             },
             "path": {
                 "type": "string",
                 "pattern": "^(s3://|https?://|/)\\S.*$",
-                "errorMessage": "path must be given (s3:// URI or absolute path): the session folder, or the NWB file"
+                "errorMessage": "path must be given (s3:// URI or absolute path): the session folder, the NWB file, or the SpikeInterface recording (folder, .json or .pkl)"
             },
             "skip_streams": {
                 "type": "string",

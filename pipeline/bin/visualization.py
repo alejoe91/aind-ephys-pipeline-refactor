@@ -40,25 +40,6 @@ from aind_data_schema_models.process_names import ProcessName
 
 LABEL_CHOICES = ["good", "mua", "noise"]
 
-def value(text):
-    """A parameter value as given on the command line: null, true/false, a number, or text."""
-    if text == "null":
-        return None
-    if text in ("true", "false"):
-        return text == "true"
-    for number in (int, float):
-        try:
-            return number(text)
-        except ValueError:
-            pass
-    return text
-
-
-def listval(values):
-    """A list parameter; None when the list was given as null."""
-    return None if values == [None] else values
-
-
 cli = argparse.ArgumentParser(description="visualization step of the AIND ephys pipeline", allow_abbrev=False)
 cli.add_argument("--session", dest="session", required=True)
 cli.add_argument("--job", dest="job", nargs="*", default=[])
@@ -68,10 +49,7 @@ cli.add_argument("--motion", dest="motion", nargs="*", default=[])
 cli.add_argument("--postprocessed", dest="postprocessed", nargs="*", default=[])
 cli.add_argument("--unit-labels", dest="unit_labels", nargs="*", default=[])
 cli.add_argument("--data-process-spikesorting", dest="data_process_spikesorting", nargs="*", default=[])
-# step parameters: one flag per value (defaults in nextflow.config)
-cli.add_argument("--global_job_kwargs.chunk_duration", type=value, required=True)
-cli.add_argument("--global_job_kwargs.progress_bar", type=value, required=True)
-cli.add_argument("--global_job_kwargs.mp_context", type=value, required=True)
+cli.add_argument("--params", dest="params", required=True)   # this step's parameters (params.json written by the module)
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli.add_argument("--pipeline-url", dest="pipeline_url", required=True)   # recorded as the code URL in the processing metadata
 cli.add_argument("--pipeline-version", dest="pipeline_version", required=True)   # recorded as the code version
@@ -86,43 +64,9 @@ scratch_folder.mkdir(exist_ok=True)
 
 def run() -> None:
     """Entrypoint for the visualization step."""
-    args = vars(cli_args)
-    # plot settings (constants)
-    global_job_kwargs = {
-        "chunk_duration": args["global_job_kwargs.chunk_duration"],
-        "progress_bar": args["global_job_kwargs.progress_bar"],
-        "mp_context": args["global_job_kwargs.mp_context"],
-    }
-    visualization_params = {
-        "job_kwargs": {},
-        "timeseries": {
-            "n_snippets_per_segment": 2,
-            "snippet_duration_s": 0.5,
-        },
-        "drift": {
-            "detection": {
-                "peak_sign": "neg",
-                "detect_threshold": 5,
-                "exclude_sweep_ms": 0.1,
-            },
-            "localization": {
-                "ms_before": 0.1,
-                "ms_after": 0.3,
-                "radius_um": 100.0,
-            },
-            "n_skip": 30,
-            "alpha": 0.15,
-            "vmin": -200,
-            "vmax": 0,
-            "cmap": "Greys_r",
-            "figsize": [10, 10],
-        },
-        "motion": {
-            "cmap": "Greys_r",
-            "scatter_decimate": 15,
-            "figsize": [15, 10],
-        },
-    }
+    with open(cli_args.params, "r") as f:
+        full_params = json.load(f)
+    visualization_params = full_params["visualization"]
 
     N_JOBS = str(visualization_params.get("n_jobs", "-1"))
     N_JOBS = int(N_JOBS) if not N_JOBS.startswith("0.") else float(N_JOBS)
@@ -139,7 +83,7 @@ def run() -> None:
 
     data_process_prefix = "data_process_visualization"
 
-    job_kwargs = {**global_job_kwargs, **visualization_params.pop("job_kwargs", {})}
+    job_kwargs = {**full_params.get("global_job_kwargs", {}), **visualization_params.pop("job_kwargs", {})}
     job_kwargs["n_jobs"] = N_JOBS
     si.set_global_job_kwargs(**job_kwargs)
 

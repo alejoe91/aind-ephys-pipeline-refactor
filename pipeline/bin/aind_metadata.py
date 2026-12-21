@@ -11,6 +11,7 @@ import warnings
 warnings.filterwarnings("ignore")
 
 import sys
+import re
 from pathlib import Path
 import shutil
 import json
@@ -42,6 +43,7 @@ PIPELINE_NAME = "AIND Ephys Pipeline"
 
 
 cli = argparse.ArgumentParser(description="AIND metadata step of the AIND ephys pipeline", allow_abbrev=False)
+cli.add_argument("--params", dest="params", required=True)                          # this step's parameters (params.json written by the module)
 cli.add_argument("--session", dest="session", required=True)                        # the staged session metadata
 cli.add_argument("--job", dest="job", nargs="*", default=[])                         # job JSONs (session name)
 cli.add_argument("--data-process", dest="data_process", nargs="*", default=[])       # every step's data_process_*.json
@@ -85,7 +87,10 @@ def fix_process_names(process_dicts: list):
 def run() -> None:
     """Entrypoint for the AIND metadata step."""
     t_collection_start = time.perf_counter()
-    process_name = "sorted"
+    with open(cli_args.params, "r") as f:
+        full_params = json.load(f)
+    collector_params = full_params.get("results_collector", {})
+    process_name = collector_params.get("process_name", "sorted")
 
     acquisition_name = None
     data_description_json = list(Path(cli_args.session).glob("**/data_description.json"))
@@ -97,6 +102,16 @@ def run() -> None:
     logging.basicConfig(level="INFO", stream=sys.stdout, format="%(message)s")
 
     logging.info("Begin processing...", extra={"event_type": "stage_start"})
+
+    # sanitize process_name
+    _bad_chars_pattern = re.compile(r'[<>:;"/|? \\_]')
+    if _bad_chars_pattern.search(process_name):
+        sanitized_process_name = _bad_chars_pattern.sub("-", process_name)
+        logging.warning(
+            f"process_name '{process_name}' contains characters not allowed by the pattern "
+            f"'^[^<>:;\"/|? \\\\_]+$'. Replacing with dashes: '{sanitized_process_name}'"
+        )
+        process_name = sanitized_process_name
 
     data_process_files = [
         p for p in map(Path, cli_args.data_process) if "data_process" in p.name and p.name.endswith(".json")

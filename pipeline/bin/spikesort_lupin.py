@@ -34,40 +34,10 @@ from aind_data_schema_models.process_names import ProcessName
 
 SORTER_NAME = "lupin"
 
-def value(text):
-    """A parameter value as given on the command line: null, true/false, a number, or text."""
-    if text == "null":
-        return None
-    if text in ("true", "false"):
-        return text == "true"
-    for number in (int, float):
-        try:
-            return number(text)
-        except ValueError:
-            pass
-    return text
-
-
-def listval(values):
-    """A list parameter; None when the list was given as null."""
-    return None if values == [None] else values
-
-
 cli = argparse.ArgumentParser(description="spikesort_lupin step of the AIND ephys pipeline", allow_abbrev=False)
 cli.add_argument("--preprocessed", dest="preprocessed", nargs="+", required=True)
 cli.add_argument("--binary", dest="binary", nargs="*", default=[])
-# step parameters: one flag per value (defaults in nextflow.config)
-cli.add_argument("--sorter.apply_motion_correction", type=value, required=True)
-cli.add_argument("--sorter.cache_preprocessing_mode", type=value, required=True)
-cli.add_argument("--sorter.detect_threshold", type=value, required=True)
-cli.add_argument("--sorter.template_sparsify_threshold", type=value, required=True)
-cli.add_argument("--sorter.template_matching_engine", type=value, required=True)
-cli.add_argument("--skip_motion_correction", type=value, required=True)
-cli.add_argument("--min_drift_channels", type=value, required=True)
-cli.add_argument("--raise_if_fails", type=value, required=True)
-cli.add_argument("--global_job_kwargs.chunk_duration", type=value, required=True)
-cli.add_argument("--global_job_kwargs.progress_bar", type=value, required=True)
-cli.add_argument("--global_job_kwargs.mp_context", type=value, required=True)
+cli.add_argument("--params", dest="params", required=True)   # this step's parameters (params.json written by the module)
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli.add_argument("--pipeline-url", dest="pipeline_url", required=True)   # recorded as the code URL in the processing metadata
 cli.add_argument("--pipeline-version", dest="pipeline_version", required=True)   # recorded as the code version
@@ -81,23 +51,9 @@ scratch_folder.mkdir(exist_ok=True)
 
 
 def run() -> None:
-    args = vars(cli_args)
-    global_job_kwargs = {k: args[f"global_job_kwargs.{k}"] for k in ("chunk_duration", "progress_bar", "mp_context")}
-    spikesorting_params = {
-        "job_kwargs": {},
-        "skip_motion_correction": args["skip_motion_correction"],
-        "min_drift_channels": args["min_drift_channels"],
-        "raise_if_fails": args["raise_if_fails"],
-        "sorter": {
-            "preprocessing_dict": {},
-            "apply_motion_correction": args["sorter.apply_motion_correction"],
-            "cache_preprocessing_mode": args["sorter.cache_preprocessing_mode"],
-            "detect_threshold": args["sorter.detect_threshold"],
-            "template_sparsify_threshold": args["sorter.template_sparsify_threshold"],
-            "template_matching_engine": args["sorter.template_matching_engine"],
-            "job_kwargs": {},
-        },
-    }
+    with open(cli_args.params, "r") as f:
+        full_params = json.load(f)
+    spikesorting_params = full_params["spikesorting"]["lupin"]
 
     SKIP_MOTION_CORRECTION = spikesorting_params.get("skip_motion_correction", False)
     RAISE_IF_FAILS = spikesorting_params.get("raise_if_fails", True)
@@ -115,7 +71,7 @@ def run() -> None:
 
     data_process_prefix = "data_process_spikesorting"
 
-    job_kwargs = {**global_job_kwargs, **spikesorting_params.get("job_kwargs", {})}
+    job_kwargs = {**full_params.get("global_job_kwargs", {}), **spikesorting_params.get("job_kwargs", {})}
     job_kwargs["n_jobs"] = N_JOBS
     si.set_global_job_kwargs(**job_kwargs)
 

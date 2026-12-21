@@ -32,20 +32,6 @@ from quality_control_qc_utils import (
 )
 
 
-def value(text):
-    """A parameter value as given on the command line: null, true/false, a number, or text."""
-    if text == "null":
-        return None
-    if text in ("true", "false"):
-        return text == "true"
-    for number in (int, float):
-        try:
-            return number(text)
-        except ValueError:
-            pass
-    return text
-
-
 cli = argparse.ArgumentParser(description="quality_control step of the AIND ephys pipeline")
 cli.add_argument("--session", dest="session", required=True)
 # the raw session (behavior files for the event metrics); missing when the streams are read in place by URI
@@ -60,12 +46,7 @@ cli.add_argument("--curation", dest="curation", nargs="*", default=[])
 cli.add_argument("--unit-labels", dest="unit_labels", nargs="*", default=[])
 cli.add_argument("--visualization", dest="visualization", nargs="*", default=[])
 cli.add_argument("--data-process", dest="data_process", nargs="*", default=[])
-# step parameters: one flag per value (defaults in nextflow.config)
-cli.add_argument("--quality_control.compute_event_metrics", type=value, required=True)
-cli.add_argument("--quality_control.min_duration_allow_failed", type=value, required=True)
-cli.add_argument("--global_job_kwargs.chunk_duration", type=value, required=True)
-cli.add_argument("--global_job_kwargs.progress_bar", type=value, required=True)
-cli.add_argument("--global_job_kwargs.mp_context", type=value, required=True)
+cli.add_argument("--params", dest="params", required=True)   # this step's parameters (params.json written by the module)
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli_args = cli.parse_args()
 
@@ -78,9 +59,11 @@ def run() -> None:
     """Entrypoint for the quality control step."""
     t_qc_start_all = time.perf_counter()
 
-    args = vars(cli_args)
-    COMPUTE_EVENT_METRIC = args["quality_control.compute_event_metrics"]
-    MIN_DURATION_ALLOW_FAILED = float(args["quality_control.min_duration_allow_failed"])
+    with open(cli_args.params, "r") as f:
+        full_params = json.load(f)
+    qc_params = full_params.get("quality_control", {})
+    COMPUTE_EVENT_METRIC = qc_params.get("compute_event_metrics", True)
+    MIN_DURATION_ALLOW_FAILED = float(qc_params.get("min_duration_allow_failed", 0))
 
     # setup logging before any other logging call
     logging.basicConfig(level="INFO", stream=sys.stdout, format="%(message)s")
@@ -105,8 +88,7 @@ def run() -> None:
 
     # parallel jobs: the task's CPUs
     N_JOBS = cli_args.n_jobs
-    global_job_kwargs = {key: args[f"global_job_kwargs.{key}"] for key in ("chunk_duration", "progress_bar", "mp_context")}
-    job_kwargs = {**global_job_kwargs, "n_jobs": N_JOBS}
+    job_kwargs = {**full_params.get("global_job_kwargs", {}), "n_jobs": N_JOBS}
     si.set_global_job_kwargs(**job_kwargs)
 
     # this job's processed outputs (preprocessed_<rec>, postprocessed_<rec>.zarr, ...) are staged in the task directory

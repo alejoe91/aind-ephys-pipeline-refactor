@@ -5,6 +5,7 @@ process SPYKINGCIRCUS2_SPIKESORT {
 
     input:
     tuple val(meta), path(preprocessed), path(binary), path(motion)
+    val(step_params)    // the step's parameters: the JSON text of its params.json (workflows/aind_ephys.nf stepParams)
 
     output:
     // the job's sorting, in one item: the sorted folder, the sorter's own motion (if any), the data process and the
@@ -19,24 +20,20 @@ process SPYKINGCIRCUS2_SPIKESORT {
     """
     #!/usr/bin/env bash
     set -e
+    export OMP_NUM_THREADS=${task.cpus} MKL_NUM_THREADS=${task.cpus} OPENBLAS_NUM_THREADS=${task.cpus} NUMBA_NUM_THREADS=${task.cpus}
+
+    cat > params.json <<'PARAMS_EOF'
+${step_params}
+PARAMS_EOF
 
     echo "[${task.tag}] running spikesort_spykingcircus2.py..."
     spikesort_spykingcircus2.py \\
+        --params params.json \\
         --preprocessed ${preprocessed} \\
         ${binary_arg} \\
         --n-jobs ${task.cpus} \\
         --pipeline-url ${workflow.manifest.homePage} \\
-        --pipeline-version '${workflow.manifest.version}' \\
-        --global_job_kwargs.chunk_duration '${params.global_job_kwargs_chunk_duration}' \\
-        --global_job_kwargs.progress_bar '${params.global_job_kwargs_progress_bar}' \\
-        --global_job_kwargs.mp_context '${params.global_job_kwargs_mp_context}' \\
-        --skip_motion_correction '${params.spykingcircus2_skip_motion_correction}' \\
-        --min_drift_channels '${params.spykingcircus2_min_drift_channels}' \\
-        --raise_if_fails '${params.spykingcircus2_raise_if_fails}' \\
-        --sorter.general.radius_um '${params.spykingcircus2_general_radius_um}' \\
-        --sorter.detection.method_kwargs.detect_threshold '${params.spykingcircus2_detection_method_kwargs_detect_threshold}' \\
-        --sorter.apply_preprocessing '${params.spykingcircus2_apply_preprocessing}' \\
-        --sorter.cache_preprocessing.mode '${params.spykingcircus2_cache_preprocessing_mode}' \\
+        --pipeline-version '${workflow.manifest.version}'
 
     echo "[${task.tag}] completed!"
     """

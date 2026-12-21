@@ -7,9 +7,9 @@ process EPHYS_JOB_DISPATCH {
 
     input:
     // the row: its input type, the s3:// session read in place (AIND on S3, otherwise null), streams to skip, interval
-    tuple val(meta), val(input_type), val(remote_path), val(skip_streams), val(start), val(end)
-    path data, stageAs: 'ecephys_data/*'         // the raw session (staged; empty when its streams are read in place by URI)
-    path session, stageAs: 'ecephys_session/*'   // the session's metadata files (data_description.json, ...)
+    tuple val(meta), val(input_type), val(remote_path), val(skip_streams), val(start), val(end),
+          path(session, stageAs: 'ecephys_session/*'), path(data, stageAs: 'ecephys_data/*')   // the row's metadata files and raw session (empty when read in place by URI)
+    val(step_params)    // the step's parameters: the JSON text of its params.json (workflows/aind_ephys.nf stepParams)
 
     output:
     tuple val(meta), path('job_*.json', arity: '1..*'), emit: jobs
@@ -18,20 +18,22 @@ process EPHYS_JOB_DISPATCH {
     """
     #!/usr/bin/env bash
     set -e
+    export OMP_NUM_THREADS=${task.cpus} MKL_NUM_THREADS=${task.cpus} OPENBLAS_NUM_THREADS=${task.cpus} NUMBA_NUM_THREADS=${task.cpus}
+
+    cat > params.json <<'PARAMS_EOF'
+${step_params}
+PARAMS_EOF
 
     echo "[${task.tag}] running job_dispatch.py..."
     job_dispatch.py \\
+        --params params.json \\
         --input '${input_type}' \\
         --data ecephys_data \\
         --remote-path '${remote_path}' \\
         --session ecephys_session \\
         --skip-streams '${skip_streams}' \\
         --start '${start}' \\
-        --end '${end}' \\
-        --split_segments '${params.job_dispatch_split_segments}' \\
-        --split_groups '${params.job_dispatch_split_groups}' \\
-        --timestamps_strategy '${params.job_dispatch_timestamps_strategy}' \\
-        --min_recording_duration '${params.job_dispatch_min_recording_duration}'
+        --end '${end}'
 
     echo "[${task.tag}] completed!"
     """

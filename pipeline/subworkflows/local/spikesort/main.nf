@@ -12,27 +12,28 @@ workflow SPIKESORT {
     take:
     sorter          // string: kilosort25 | kilosort4 | spykingcircus2 | lupin | dartsort
     ch_input        // channel: [ val(meta), path(preprocessed), path(binary), path(motion) ], one per job
+    step_params     // string: the sorter's params.json (global_job_kwargs, preprocessing, spikesorting.sorter and .<sorter>)
 
     main:
     def ch_sorted = channel.empty()
     if( sorter == 'kilosort25' ) {
-        KILOSORT25_SPIKESORT ( ch_input )
+        KILOSORT25_SPIKESORT ( ch_input, step_params )
         ch_sorted = KILOSORT25_SPIKESORT.out.sorted
     }
     else if( sorter == 'kilosort4' ) {
-        KILOSORT4_SPIKESORT ( ch_input )
+        KILOSORT4_SPIKESORT ( ch_input, step_params )
         ch_sorted = KILOSORT4_SPIKESORT.out.sorted
     }
     else if( sorter == 'spykingcircus2' ) {
-        SPYKINGCIRCUS2_SPIKESORT ( ch_input )
+        SPYKINGCIRCUS2_SPIKESORT ( ch_input, step_params )
         ch_sorted = SPYKINGCIRCUS2_SPIKESORT.out.sorted
     }
     else if( sorter == 'lupin' ) {
-        LUPIN_SPIKESORT ( ch_input )
+        LUPIN_SPIKESORT ( ch_input, step_params )
         ch_sorted = LUPIN_SPIKESORT.out.sorted
     }
     else if( sorter == 'dartsort' ) {
-        DARTSORT_SPIKESORT ( ch_input )
+        DARTSORT_SPIKESORT ( ch_input, step_params )
         ch_sorted = DARTSORT_SPIKESORT.out.sorted
     }
     else {

@@ -5,6 +5,7 @@ process KILOSORT4_SPIKESORT {
 
     input:
     tuple val(meta), path(preprocessed), path(binary), path(motion)
+    val(step_params)    // the step's parameters: the JSON text of its params.json (workflows/aind_ephys.nf stepParams)
 
     output:
     // the job's sorting, in one item: the sorted folder, the sorter's own motion (if any), the data process and the
@@ -19,28 +20,20 @@ process KILOSORT4_SPIKESORT {
     """
     #!/usr/bin/env bash
     set -e
+    export OMP_NUM_THREADS=${task.cpus} MKL_NUM_THREADS=${task.cpus} OPENBLAS_NUM_THREADS=${task.cpus} NUMBA_NUM_THREADS=${task.cpus}
+
+    cat > params.json <<'PARAMS_EOF'
+${step_params}
+PARAMS_EOF
 
     echo "[${task.tag}] running spikesort_kilosort4.py..."
     spikesort_kilosort4.py \\
+        --params params.json \\
         --preprocessed ${preprocessed} \\
         ${binary_arg} \\
         --n-jobs ${task.cpus} \\
         --pipeline-url ${workflow.manifest.homePage} \\
-        --pipeline-version '${workflow.manifest.version}' \\
-        --global_job_kwargs.chunk_duration '${params.global_job_kwargs_chunk_duration}' \\
-        --global_job_kwargs.progress_bar '${params.global_job_kwargs_progress_bar}' \\
-        --global_job_kwargs.mp_context '${params.global_job_kwargs_mp_context}' \\
-        --skip_motion_correction '${params.kilosort4_skip_motion_correction}' \\
-        --min_drift_channels '${params.kilosort4_min_drift_channels}' \\
-        --raise_if_fails '${params.kilosort4_raise_if_fails}' \\
-        --sorter.batch_size '${params.kilosort4_batch_size}' \\
-        --sorter.nblocks '${params.kilosort4_nblocks}' \\
-        --sorter.Th_universal '${params.kilosort4_Th_universal}' \\
-        --sorter.Th_learned '${params.kilosort4_Th_learned}' \\
-        --sorter.artifact_threshold '${params.kilosort4_artifact_threshold}' \\
-        --sorter.max_channel_distance '${params.kilosort4_max_channel_distance}' \\
-        --sorter.clear_cache '${params.kilosort4_clear_cache}' \\
-        --sorter.use_binary_file '${params.kilosort4_use_binary_file}' \\
+        --pipeline-version '${workflow.manifest.version}'
 
     echo "[${task.tag}] completed!"
     """

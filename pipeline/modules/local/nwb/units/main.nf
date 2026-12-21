@@ -1,19 +1,18 @@
 // Add the sorted units to the NWB files (aind-units-nwb), from each job's analyzer (read in place) and curation labels
 process NWB_UNITS {
-    tag 'nwb-units'
-    label 'process_low'
+    tag "${meta.id}"
+    label 'process_single_memory'
 
     input:
-    path session, stageAs: 'ecephys_session/*'   // the session's metadata files (data_description.json, ...)
-    path data, stageAs: 'ecephys_data/*'         // the raw session (staged; empty when its streams are read in place by URI)
-    path jobs
-    val postprocessed                             // every job's analyzer location (read in place, not staged)
-    path unit_labels                              // every job's unit_labels_<recording>.csv
-    path nwb, stageAs: 'nwb_ecephys/*'
+    // the row's metadata files, raw session and job files, its sorted jobs' analyzer locations (read in place, not
+    // staged), every job's unit_labels_<recording>.csv and the row's NWB files
+    tuple val(meta), path(session, stageAs: 'ecephys_session/*'), path(data, stageAs: 'ecephys_data/*'), path(jobs), val(postprocessed), path(unit_labels),
+          path(nwb, stageAs: 'nwb_ecephys/*')
+    val(step_params)    // the step's parameters: the JSON text of its params.json (workflows/aind_ephys.nf stepParams)
 
     output:
-    path '*.nwb', emit: nwb
-    path 'error.txt', arity: '0..*', emit: error
+    tuple val(meta), path('*.nwb'), emit: nwb
+    tuple val(meta), path('error.txt', arity: '0..*'), emit: error
 
     script:
     def postprocessed_arg = postprocessed ? "--postprocessed ${[postprocessed].flatten().collect { f -> "'${f}'" }.join(' ')}" : ''
@@ -21,17 +20,20 @@ process NWB_UNITS {
     """
     #!/usr/bin/env bash
     set -e
+    export OMP_NUM_THREADS=${task.cpus} MKL_NUM_THREADS=${task.cpus} OPENBLAS_NUM_THREADS=${task.cpus} NUMBA_NUM_THREADS=${task.cpus}
+
+    cat > params.json <<'PARAMS_EOF'
+${step_params}
+PARAMS_EOF
 
     echo "[${task.tag}] running nwb_units.py..."
     nwb_units.py \\
+        --params params.json \\
         --session ecephys_session \\
         --job ${jobs} \\
         ${postprocessed_arg} \\
         ${unit_labels_arg} \\
-        --sorter '${params.sorter}' \\
-        --nwb ${nwb} \\
-        --stub '${params.nwb_units_stub}' \\
-        --stub_units '${params.nwb_units_stub_units}'
+        --nwb ${nwb}
 
     echo "[${task.tag}] completed!"
     """

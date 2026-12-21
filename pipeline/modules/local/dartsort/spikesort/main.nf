@@ -5,6 +5,7 @@ process DARTSORT_SPIKESORT {
 
     input:
     tuple val(meta), path(preprocessed), path(binary), path(motion)
+    val(step_params)    // the step's parameters: the JSON text of its params.json (workflows/aind_ephys.nf stepParams)
 
     output:
     // the job's sorting, in one item: the sorted folder, the sorter's own motion (if any), the data process and the
@@ -20,28 +21,21 @@ process DARTSORT_SPIKESORT {
     """
     #!/usr/bin/env bash
     set -e
+    export OMP_NUM_THREADS=${task.cpus} MKL_NUM_THREADS=${task.cpus} OPENBLAS_NUM_THREADS=${task.cpus} NUMBA_NUM_THREADS=${task.cpus}
+
+    cat > params.json <<'PARAMS_EOF'
+${step_params}
+PARAMS_EOF
 
     echo "[${task.tag}] running spikesort_dartsort.py..."
     spikesort_dartsort.py \\
+        --params params.json \\
         --preprocessed ${preprocessed} \\
         ${binary_arg} \\
         ${motion_arg} \\
         --n-jobs ${task.cpus} \\
         --pipeline-url ${workflow.manifest.homePage} \\
-        --pipeline-version '${workflow.manifest.version}' \\
-        --global_job_kwargs.chunk_duration '${params.global_job_kwargs_chunk_duration}' \\
-        --global_job_kwargs.progress_bar '${params.global_job_kwargs_progress_bar}' \\
-        --global_job_kwargs.mp_context '${params.global_job_kwargs_mp_context}' \\
-        --skip_motion_correction '${params.dartsort_skip_motion_correction}' \\
-        --min_drift_channels '${params.dartsort_min_drift_channels}' \\
-        --raise_if_fails '${params.dartsort_raise_if_fails}' \\
-        --use_preprocessing_motion '${params.dartsort_use_preprocessing_motion}' \\
-        --preprocessing.motion_correction.apply '${params.preprocessing_motion_apply}' \\
-        --sorter.preprocessing '${params.dartsort_preprocessing}' \\
-        --sorter.work_in_tmpdir '${params.dartsort_work_in_tmpdir}' \\
-        --sorter.copy_recording_to_tmpdir '${params.dartsort_copy_recording_to_tmpdir}' \\
-        --sorter.tmpdir_parent '${params.dartsort_tmpdir_parent}' \\
-        --sorter.voltage_threshold '${params.dartsort_voltage_threshold}' \\
+        --pipeline-version '${workflow.manifest.version}'
 
     echo "[${task.tag}] completed!"
     """

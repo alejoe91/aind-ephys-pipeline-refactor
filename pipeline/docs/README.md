@@ -8,4 +8,4 @@ The aind-ephys-pipeline documentation is split into the following pages:
   - An overview of the different results produced by the pipeline and how to interpret them.
 
 The release history is in [CHANGELOG.md](../CHANGELOG.md), and the container images and their Dockerfiles are
-described in [modules/local/README.md](../modules/local/README.md).
+described in [pipeline/modules/local/README.md](../pipeline/modules/local/README.md).

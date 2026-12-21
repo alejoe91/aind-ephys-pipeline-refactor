@@ -49,38 +49,11 @@ warnings.filterwarnings("ignore")
 default_electrical_series_compressors = dict(hdf5="gzip", zarr=Blosc(cname="zstd", clevel=9, shuffle=Blosc.BITSHUFFLE))
 
 # default event line from open ephys
-def value(text):
-    """A parameter value as given on the command line: null, true/false, a number, or text."""
-    if text == "null":
-        return None
-    if text in ("true", "false"):
-        return text == "true"
-    for number in (int, float):
-        try:
-            return number(text)
-        except ValueError:
-            pass
-    return text
-
-
-def listval(values):
-    """A list parameter; None when the list was given as null."""
-    return None if values == [None] else values
-
-
 cli = argparse.ArgumentParser(description="nwb_ecephys step of the AIND ephys pipeline", allow_abbrev=False)
 cli.add_argument("--session", dest="session", required=True)
 cli.add_argument("--job", dest="job", nargs="+", required=True)
 cli.add_argument("--lfp", dest="lfp", nargs="*", default=[])   # the LFP Zarrs from NWB_LFP (read in place)
-# step parameters: one flag per value (defaults in nextflow.config)
-cli.add_argument("--backend", type=value, required=True)
-cli.add_argument("--stub", type=value, required=True)
-cli.add_argument("--stub_seconds", type=value, required=True)
-cli.add_argument("--write_lfp", type=value, required=True)
-cli.add_argument("--write_raw", type=value, required=True)
-cli.add_argument("--global_job_kwargs.chunk_duration", type=value, required=True)
-cli.add_argument("--global_job_kwargs.progress_bar", type=value, required=True)
-cli.add_argument("--global_job_kwargs.mp_context", type=value, required=True)
+cli.add_argument("--params", dest="params", required=True)   # this step's parameters, params.json written by the module
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli_args = cli.parse_args()
 
@@ -97,14 +70,9 @@ def run() -> None:
     """Entrypoint for the NWB packaging ecephys step."""
     t_export_start = time.perf_counter()
 
-    args = vars(cli_args)
-    nwb_ecephys_params = {
-        "backend": args["backend"],
-        "stub": args["stub"],
-        "stub_seconds": args["stub_seconds"],
-        "write_lfp": args["write_lfp"],
-        "write_raw": args["write_raw"],
-    }
+    with open(cli_args.params, "r") as f:
+        full_params = json.load(f)
+    nwb_ecephys_params = full_params["nwb_ecephys"]
 
     NWB_BACKEND = nwb_ecephys_params.get("backend", "zarr")
     STUB_TEST = nwb_ecephys_params.get("stub", False)
@@ -115,8 +83,7 @@ def run() -> None:
 
     # parallel jobs: the task's CPUs
     N_JOBS = cli_args.n_jobs
-    global_job_kwargs = {key: args[f"global_job_kwargs.{key}"] for key in ("chunk_duration", "progress_bar", "mp_context")}
-    job_kwargs = {**global_job_kwargs, "n_jobs": N_JOBS}
+    job_kwargs = {**full_params.get("global_job_kwargs", {}), "n_jobs": N_JOBS}
     si.set_global_job_kwargs(**job_kwargs)
 
     # setup logging before any other logging call
@@ -526,15 +493,11 @@ def run() -> None:
                 configure_backend(nwbfile=nwbfile, backend_configuration=backend_configuration)
 
                 logging.info(f"Writing NWB file to {nwbfile_output_path}")
-                if NWB_BACKEND == "zarr":
-                    write_args = {"link_data": False}
-                else:
-                    write_args = {}
-
                 t_write_start = time.perf_counter()
                 # no input NWB file: we create a new one
                 nwbfile_output_path = results_folder / f"{nwb_file_name}.nwb"
-                # write the nwb file
+                # write the nwb file, one chunk at a time: hdmf-zarr's parallel write (number_of_jobs) skips iterators
+                # it cannot pickle, and neuroconv's SpikeInterfaceRecordingDataChunkIterator defines no pickling
                 with io_class(str(nwbfile_output_path), "w") as write_io:
                     write_io.write(nwbfile)
                 t_write_end = time.perf_counter()

@@ -1,18 +1,18 @@
 // Quality control per job (aind-ephys-processing-qc)
 process EPHYS_QUALITYCONTROL {
     tag "${meta.id}"
-    label 'process_single'
+    label 'process_medium'
 
     input:
     // this job's own outputs (one recording), joined by meta
     tuple val(meta), path(job), path(preprocessed), path(motion), val(postprocessed), path(spikesorted_motion),
-          path(curation), path(unit_labels), path(visualization), path(data_process)
-    path session, stageAs: 'ecephys_session/*'   // the session's metadata files (data_description.json, ...)
-    path data, stageAs: 'ecephys_data/*'         // the raw session (staged; empty when its streams are read in place by URI)
+          path(curation), path(unit_labels), path(visualization), path(data_process),
+          path(session, stageAs: 'ecephys_session/*'), path(data, stageAs: 'ecephys_data/*')   // the row's metadata files and raw session
+    val(step_params)    // the step's parameters: the JSON text of its params.json (workflows/aind_ephys.nf stepParams)
 
     output:
-    path 'quality_control_*.json', emit: json
-    path 'quality_control_*', type: 'dir', emit: figures
+    tuple val(meta), path('quality_control_*.json'), emit: json
+    tuple val(meta), path('quality_control_*', type: 'dir'), emit: figures
 
     script:
     def preprocessed_arg = preprocessed ? "--preprocessed ${preprocessed}" : ''
@@ -27,9 +27,15 @@ process EPHYS_QUALITYCONTROL {
     """
     #!/usr/bin/env bash
     set -e
+    export OMP_NUM_THREADS=${task.cpus} MKL_NUM_THREADS=${task.cpus} OPENBLAS_NUM_THREADS=${task.cpus} NUMBA_NUM_THREADS=${task.cpus}
+
+    cat > params.json <<'PARAMS_EOF'
+${step_params}
+PARAMS_EOF
 
     echo "[${task.tag}] running quality_control.py..."
     quality_control.py \\
+        --params params.json \\
         --session ecephys_session \\
         --data ecephys_data \\
         --job ${job} \\
@@ -41,12 +47,7 @@ process EPHYS_QUALITYCONTROL {
         ${unit_labels_arg} \\
         ${visualization_arg} \\
         ${data_process_arg} \\
-        --n-jobs ${task.cpus} \\
-        --global_job_kwargs.chunk_duration '${params.global_job_kwargs_chunk_duration}' \\
-        --global_job_kwargs.progress_bar '${params.global_job_kwargs_progress_bar}' \\
-        --global_job_kwargs.mp_context '${params.global_job_kwargs_mp_context}' \\
-        --quality_control.compute_event_metrics '${params.quality_control_compute_event_metrics}' \\
-        --quality_control.min_duration_allow_failed '${params.quality_control_min_duration_allow_failed}'
+        --n-jobs ${task.cpus}
 
     echo "[${task.tag}] completed!"
     """

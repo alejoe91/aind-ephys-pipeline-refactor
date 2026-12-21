@@ -5,6 +5,7 @@ process LUPIN_SPIKESORT {
 
     input:
     tuple val(meta), path(preprocessed), path(binary), path(motion)
+    val(step_params)    // the step's parameters: the JSON text of its params.json (workflows/aind_ephys.nf stepParams)
 
     output:
     // the job's sorting, in one item: the sorted folder, the sorter's own motion (if any), the data process and the
@@ -19,25 +20,20 @@ process LUPIN_SPIKESORT {
     """
     #!/usr/bin/env bash
     set -e
+    export OMP_NUM_THREADS=${task.cpus} MKL_NUM_THREADS=${task.cpus} OPENBLAS_NUM_THREADS=${task.cpus} NUMBA_NUM_THREADS=${task.cpus}
+
+    cat > params.json <<'PARAMS_EOF'
+${step_params}
+PARAMS_EOF
 
     echo "[${task.tag}] running spikesort_lupin.py..."
     spikesort_lupin.py \\
+        --params params.json \\
         --preprocessed ${preprocessed} \\
         ${binary_arg} \\
         --n-jobs ${task.cpus} \\
         --pipeline-url ${workflow.manifest.homePage} \\
-        --pipeline-version '${workflow.manifest.version}' \\
-        --global_job_kwargs.chunk_duration '${params.global_job_kwargs_chunk_duration}' \\
-        --global_job_kwargs.progress_bar '${params.global_job_kwargs_progress_bar}' \\
-        --global_job_kwargs.mp_context '${params.global_job_kwargs_mp_context}' \\
-        --skip_motion_correction '${params.lupin_skip_motion_correction}' \\
-        --min_drift_channels '${params.lupin_min_drift_channels}' \\
-        --raise_if_fails '${params.lupin_raise_if_fails}' \\
-        --sorter.apply_motion_correction '${params.lupin_apply_motion_correction}' \\
-        --sorter.cache_preprocessing_mode '${params.lupin_cache_preprocessing_mode}' \\
-        --sorter.detect_threshold '${params.lupin_detect_threshold}' \\
-        --sorter.template_sparsify_threshold '${params.lupin_template_sparsify_threshold}' \\
-        --sorter.template_matching_engine '${params.lupin_template_matching_engine}' \\
+        --pipeline-version '${workflow.manifest.version}'
 
     echo "[${task.tag}] completed!"
     """

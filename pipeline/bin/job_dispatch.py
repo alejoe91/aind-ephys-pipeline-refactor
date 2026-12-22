@@ -13,7 +13,7 @@
 #   - everything else (local AIND sessions, SpikeGLX, Open Ephys, NWB): the session is staged as ecephys_data/<name>,
 #     and the job's recording paths are written as ecephys_data/<name>/... (staged_dict), so every task that stages
 #     the session at the same place resolves them
-import exit_codes
+import utils
 import argparse
 import json
 import logging
@@ -55,6 +55,7 @@ cli.add_argument("--skip-streams", dest="skip_streams", type=value, required=Tru
 cli.add_argument("--start", dest="start", type=value, required=True)     # seconds, or null: from the start
 cli.add_argument("--end", dest="end", type=value, required=True)         # seconds, or null: to the end
 cli.add_argument("--params", dest="params", required=True)   # this step's parameters (params.json written by the module)
+cli.add_argument("--acquisition-name", dest="acquisition_name", default=None)   # the session's acquisition name in log-schema records (passed by the pipeline)
 cli_args = cli.parse_args()
 
 data_folder = Path(cli_args.data)
@@ -101,11 +102,11 @@ def read_settings_probe(ecephys_folder, remote_ecephys, experiment_name, openeph
 
         fs = s3fs.S3FileSystem()
         clipped_folder = f"{remote_ecephys}/ecephys_clipped"
-        experiment_folder = exit_codes.retry_transient(
+        experiment_folder = utils.retry_transient(
             fs.glob, f"{clipped_folder}/**/{experiment_name}", what="listing ecephys_clipped"
         )[0]
         settings_file = Path(settings_name)
-        exit_codes.retry_transient(
+        utils.retry_transient(
             fs.get, f"{experiment_folder.rsplit('/', 1)[0]}/{settings_name}", str(settings_file),
             what=f"downloading {settings_name}"
         )
@@ -200,18 +201,18 @@ def is_skipped(stream_name, skip_streams):
 def the_one(paths, what):
     """The only element of paths (one session per sample sheet row)."""
     if len(paths) == 0:
-        raise exit_codes.InputError(f"No valid {what} found.")
+        raise utils.InputError(f"No valid {what} found.")
     if len(paths) > 1:
-        raise exit_codes.InputError(f"Multiple {what} found: {[str(p) for p in paths]}. Please only add one at a time")
+        raise utils.InputError(f"Multiple {what} found: {[str(p) for p in paths]}. Please only add one at a time")
     return paths[0]
 
 
 def run() -> None:
     """Entrypoint for the job dispatch step."""
-    logging.basicConfig(level="INFO", stream=sys.stdout, format="%(message)s")
-
     with open(cli_args.params, "r") as f:
-        job_dispatch_params = json.load(f)["job_dispatch"]
+        full_params = json.load(f)
+    utils.setup_logging(full_params.get("logging"), "Job Dispatch", cli_args.acquisition_name)
+    job_dispatch_params = full_params["job_dispatch"]
     SPLIT_SEGMENTS = job_dispatch_params["split_segments"]
     SPLIT_GROUPS = job_dispatch_params["split_groups"]
     TIMESTAMPS_STRATEGY = job_dispatch_params["timestamps_strategy"]
@@ -223,7 +224,7 @@ def run() -> None:
     SLICED = START is not None or END is not None
     SKIP_STREAMS = [s for s in str(cli_args.skip_streams or "").split(";") if s.strip() != ""]
     if START is not None and END is not None and START >= END:
-        raise exit_codes.InputError(f"start ({START} s) must be before end ({END} s)")
+        raise utils.InputError(f"start ({START} s) must be before end ({END} s)")
 
     logging.info(f"Running job dispatch with the following parameters:")
     logging.info(f"\tSPLIT SEGMENTS: {SPLIT_SEGMENTS}")
@@ -257,7 +258,7 @@ def run() -> None:
             # or {session}/ecephys_compressed/ (old format, no ecephys/ subfolder)
             bucket, session_prefix = REMOTE_PATH.replace("s3://", "").strip("/").split("/", 1)
             for ecephys_prefix in (f"{session_prefix}/ecephys", session_prefix):
-                zarr_paths = exit_codes.retry_transient(
+                zarr_paths = utils.retry_transient(
                     list_zarr_paths, bucket, f"{ecephys_prefix}/ecephys_compressed/", what="listing ecephys_compressed"
                 )
                 if len(zarr_paths) > 0:
@@ -273,7 +274,7 @@ def run() -> None:
             if not (ecephys_folder / "ecephys_clipped").is_dir():
                 ecephys_folder = ecephys_session_folder  # old format, no ecephys/ subfolder
             if not (ecephys_folder / "ecephys_clipped").is_dir():
-                raise exit_codes.InputError(f"Clipped folder not found in {ecephys_folder}")
+                raise utils.InputError(f"Clipped folder not found in {ecephys_folder}")
             ecephys_compressed_folder = ecephys_folder / "ecephys_compressed"
             zarr_paths = sorted(
                 [p for p in ecephys_compressed_folder.iterdir() if p.is_dir() and p.name.endswith(".zarr")]
@@ -281,7 +282,7 @@ def run() -> None:
 
         logging.info(f"\tSession name: {session_name}")
         if len(zarr_paths) == 0:
-            raise exit_codes.InputError(f"No zarr folders found for session {session_name}")
+            raise utils.InputError(f"No zarr folders found for session {session_name}")
         logging.info(f"\tNum. zarr folders {len(zarr_paths)}")
         for zarr_path in zarr_paths:
             full_stream_name = Path(str(zarr_path)).name.replace(".zarr", "")
@@ -296,7 +297,7 @@ def run() -> None:
             if not is_ap_stream or is_skipped(full_stream_name, SKIP_STREAMS):
                 continue
             recording_name = f"{full_stream_name}_recording"
-            recording = exit_codes.retry_transient(si.read_zarr, str(zarr_path), what=f"opening {full_stream_name}")
+            recording = utils.retry_transient(si.read_zarr, str(zarr_path), what=f"opening {full_stream_name}")
 
             if not recording.has_probe():
                 logging.info(f"\t\tSkipping {full_stream_name} - no probe information available!")
@@ -315,12 +316,12 @@ def run() -> None:
                 parent, name = str(zarr_path).rsplit("/", 1)
                 lf_stream_path = f"{parent}/{name.replace('AP', 'LFP')}"
                 try:
-                    recording_lf = exit_codes.retry_transient(si.read_zarr, lf_stream_path)
+                    recording_lf = utils.retry_transient(si.read_zarr, lf_stream_path)
                     if updated_probe is not None:
                         recording_lf.set_probe(updated_probe)
                     recording_dict[(session_name, recording_name)]["lfp"] = recording_lf
                 except Exception as e:
-                    exit_codes.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
+                    utils.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
                     logging.info(f"\t\tNo LFP stream found for {openephys_stream_name}")
 
     elif INPUT == "spikeglx":
@@ -510,7 +511,7 @@ def run() -> None:
             recording_dict[(session_name, recording_name)] = {"raw": recording}
 
     if len(recording_dict) == 0:
-        raise exit_codes.InputError("No recordings found to process after parsing the input folder!")
+        raise utils.InputError("No recordings found to process after parsing the input folder!")
 
     def check_times(rec):
         return check_timestamps(rec)
@@ -634,7 +635,7 @@ def run() -> None:
                 job_dict_list.append(job_dict)
 
     if len(job_dict_list) == 0:
-        raise exit_codes.InputError("No jobs left after the duration and timestamps checks!")
+        raise utils.InputError("No jobs left after the duration and timestamps checks!")
 
     # one file per job, named after its recording (the workflow keys every step's outputs on it)
     for job_dict in job_dict_list:
@@ -645,5 +646,5 @@ def run() -> None:
 
 
 if __name__ == "__main__":
-    # the failure becomes the exit code that tells Nextflow whether to retry (bin/exit_codes.py, conf/base.config)
-    exit_codes.run(run)
+    # the failure becomes the exit code that tells Nextflow whether to retry (bin/utils.py, conf/base.config)
+    utils.run(run)

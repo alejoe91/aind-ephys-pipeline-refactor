@@ -2,7 +2,7 @@
 # MIT License, Copyright (c) 2023 Allen Institute for Neural Dynamics (see LICENSE at the repository root)
 from __future__ import annotations
 
-import exit_codes
+import utils
 
 from pathlib import Path
 import logging
@@ -73,9 +73,9 @@ def load_preprocessed_recording(preprocessed_json_file, session_name, ecephys_fo
     recording_preprocessed = None
     if preprocessed_json_file.is_file():
         try:
-            recording_preprocessed = exit_codes.retry_transient(si.load, preprocessed_json_file, base_folder=data_folder)
+            recording_preprocessed = utils.retry_transient(si.load, preprocessed_json_file, base_folder=data_folder)
         except Exception as e:
-            exit_codes.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
+            utils.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
             pass
         if recording_preprocessed is None:
             try:
@@ -86,9 +86,9 @@ def load_preprocessed_recording(preprocessed_json_file, session_name, ecephys_fo
                 elif ecephys_folder.name != session_name and session_name in json_str:
                     json_str_remapped = json_str.replace(session_name, ecephys_folder.name)
                 recording_dict = json.loads(json_str_remapped)
-                recording_preprocessed = exit_codes.retry_transient(si.load, recording_dict, base_folder=data_folder)
+                recording_preprocessed = utils.retry_transient(si.load, recording_dict, base_folder=data_folder)
             except Exception as e:
-                exit_codes.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
+                utils.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
                 pass
         if recording_preprocessed is None:
             logging.info("Error loading preprocessed data...")
@@ -421,7 +421,7 @@ def generate_raw_qc(
                 ):
                     channel_labels = np.array(outputs.get("channel_labels"))
         except Exception as e:
-            exit_codes.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
+            utils.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
             logging.info(f"Failed to load bad channel labels for {recording_name}")
 
     logging.info("Generating RAW DATA metrics")
@@ -610,7 +610,7 @@ def generate_drift_qc(
 
     motion_sorter = None
     if motion_sorter_path is not None and motion_sorter_path.is_dir():
-        motion_sorter = exit_codes.retry_transient(si.load, motion_sorter_path)
+        motion_sorter = utils.retry_transient(si.load, motion_sorter_path)
 
     # Note: motion is only single-segment, so we add vertical lines in case of multi-segment recordings
     fig_drift, ax_drift = plt.subplots(ncols=1, figsize=(10, 10))
@@ -1188,7 +1188,7 @@ def generate_unit_yield_qc(
         smoothed_amplitude = savgol_filter(mean_amplitude_by_depth["amplitude"], 10, 2)
         ax_amplitudes.plot(smoothed_amplitude, mean_amplitude_by_depth.index.tolist(), c="k", lw=1.5)
     except Exception as e:
-        exit_codes.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
+        utils.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
         logging.info("Smoothing amplitudes failed.")
     ax_amplitudes.set_title("Unit Amplitude By Depth")
     ax_amplitudes.set_xlabel("Amplitude ($\\mu V$)")
@@ -1226,7 +1226,7 @@ def generate_unit_yield_qc(
         smoothed_firing_rate = savgol_filter(mean_firing_rate_by_depth["firing_rate"], 10, 2)
         ax_fr.plot(smoothed_firing_rate, mean_firing_rate_by_depth.index.tolist(), c="k", lw=1.5)
     except Exception as e:
-        exit_codes.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
+        utils.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
         logging.info("Smoothing firing rates failed.")
     ax_fr.set_title("Unit Firing Rate By Depth")
     ax_fr.set_xlabel("Firing rate (Hz)")

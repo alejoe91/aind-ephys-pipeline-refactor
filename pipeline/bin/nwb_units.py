@@ -2,7 +2,7 @@
 # nwb_units step of the AIND ephys pipeline
 # MIT License, Copyright (c) 2023 Allen Institute for Neural Dynamics (see LICENSE at the repository root)
 # Inputs are passed as arguments (staged by Nextflow in the task directory); outputs are written there.
-import exit_codes
+import utils
 import argparse
 """ Writes Units to an NWB file """
 import sys
@@ -37,6 +37,7 @@ cli.add_argument("--postprocessed", dest="postprocessed", nargs="*", default=[])
 cli.add_argument("--unit-labels", dest="unit_labels", nargs="*", default=[])       # unit_labels_<recording>.csv (curation)
 cli.add_argument("--nwb", dest="nwb", nargs="+", required=True)
 cli.add_argument("--params", dest="params", required=True)   # this step's parameters, params.json written by the module
+cli.add_argument("--acquisition-name", dest="acquisition_name", default=None)   # the session's acquisition name in log-schema records (passed by the pipeline)
 cli_args = cli.parse_args()
 
 # Nextflow stages every input into the task directory; outputs are written there too
@@ -110,9 +111,8 @@ def run():
     # the staged session metadata; absent for SpikeGLX, Open Ephys and NWB input without metadata files
     ecephys_session_folder = Path(cli_args.session) if Path(cli_args.session).is_dir() else None
 
-    logging.basicConfig(level="INFO", stream=sys.stdout, format="%(message)s")
+    utils.setup_logging(full_params.get("logging"), "NWB Packaging Units", cli_args.acquisition_name)
 
-    logging.info("Begin processing...", extra={"event_type": "stage_start"})
 
     logging.info("\n\nNWB EXPORT UNITS")
     logging.info(f"Running NWB conversion with the following parameters:")
@@ -222,9 +222,9 @@ def run():
                 logging.info(f"Couldn't find job dict for {recording_name}")
                 continue
             key = (block_str, recording_str)
-            recording = exit_codes.retry_transient(si.load, recording_job_dict["recording_dict"], base_folder=data_folder)
+            recording = utils.retry_transient(si.load, recording_job_dict["recording_dict"], base_folder=data_folder)
             recording_sampling_frequencies.setdefault(key, {})[stream_name] = recording.sampling_frequency
-            analyzer_lazy = exit_codes.retry_transient(si.load, analyzers[recording_name], lazy=True)
+            analyzer_lazy = utils.retry_transient(si.load, analyzers[recording_name], lazy=True)
             num_analyzer_channels = analyzer_lazy.get_num_channels()
             if analyzer_lazy.sparsity is None:
                 num_sparse_channels = num_analyzer_channels
@@ -350,7 +350,7 @@ def run():
                             added_stream_names.append(stream_str)
 
                             # load associated recordings
-                            recording = exit_codes.retry_transient(si.load, recording_job_dict["recording_dict"], base_folder=data_folder)
+                            recording = utils.retry_transient(si.load, recording_job_dict["recording_dict"], base_folder=data_folder)
                             skip_times = recording_job_dict.get("skip_times", False)
                             if skip_times:
                                 recording.reset_times()
@@ -432,7 +432,7 @@ def run():
                                 )
                             )
 
-                            analyzer = exit_codes.retry_transient(si.load, analyzers[recording_name], load_extensions=False)
+                            analyzer = utils.retry_transient(si.load, analyzers[recording_name], load_extensions=False)
                             sorting_curated = analyzer.sorting
                             # the curation labels as unit properties (in memory: the analyzer is an input)
                             unit_labels_file = unit_labels_files.get(recording_name)
@@ -458,7 +458,7 @@ def run():
                                         "Resetting unit ids with curated sorting"
                                     )
                                 except Exception as e:
-                                    exit_codes.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
+                                    utils.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
                                     logging.info(
                                         f"Wrong unit ids and resetting units failed. Skipping {recording_name}"
                                     )
@@ -562,9 +562,8 @@ def run():
     t_export_end = time.perf_counter()
     elapsed_time_export = np.round(t_export_end - t_export_start, 2)
     logging.info(f"NWB EXPORT UNITS time: {elapsed_time_export}s")
-    logging.info("Pipeline stage completed", extra={"event_type": "stage_complete"})
 
 
 if __name__ == "__main__":
-    # the failure becomes the exit code that tells Nextflow whether to retry (bin/exit_codes.py, conf/base.config)
-    exit_codes.run(run)
+    # the failure becomes the exit code that tells Nextflow whether to retry (bin/utils.py, conf/base.config)
+    utils.run(run)

@@ -7,82 +7,82 @@
         "aind": {
           "dartsort/spikesort": {
             "branch": "main",
-            "git_sha": "242e7373896852e375f1cf9567f7c4991e11b7ae",
+            "git_sha": "7e970239f42cc10328c975872648b4b1464a249e",
             "installed_by": ["spikesort"]
           },
           "ephys/curation": {
             "branch": "main",
-            "git_sha": "242e7373896852e375f1cf9567f7c4991e11b7ae",
+            "git_sha": "7e970239f42cc10328c975872648b4b1464a249e",
             "installed_by": ["modules"]
           },
           "ephys/jobdispatch": {
             "branch": "main",
-            "git_sha": "242e7373896852e375f1cf9567f7c4991e11b7ae",
+            "git_sha": "7e970239f42cc10328c975872648b4b1464a249e",
             "installed_by": ["modules"]
           },
           "ephys/metadata": {
             "branch": "main",
-            "git_sha": "930f9d66fc26f0083021e6af546f8209654df8ed",
+            "git_sha": "7e970239f42cc10328c975872648b4b1464a249e",
             "installed_by": ["modules"]
           },
           "ephys/postprocessing": {
             "branch": "main",
-            "git_sha": "242e7373896852e375f1cf9567f7c4991e11b7ae",
+            "git_sha": "7e970239f42cc10328c975872648b4b1464a249e",
             "installed_by": ["modules"]
           },
           "ephys/preprocessing": {
             "branch": "main",
-            "git_sha": "242e7373896852e375f1cf9567f7c4991e11b7ae",
+            "git_sha": "7e970239f42cc10328c975872648b4b1464a249e",
             "installed_by": ["modules"]
           },
           "ephys/qccollector": {
             "branch": "main",
-            "git_sha": "242e7373896852e375f1cf9567f7c4991e11b7ae",
+            "git_sha": "7e970239f42cc10328c975872648b4b1464a249e",
             "installed_by": ["modules"]
           },
           "ephys/qualitycontrol": {
             "branch": "main",
-            "git_sha": "242e7373896852e375f1cf9567f7c4991e11b7ae",
+            "git_sha": "7e970239f42cc10328c975872648b4b1464a249e",
             "installed_by": ["modules"]
           },
           "ephys/visualization": {
             "branch": "main",
-            "git_sha": "242e7373896852e375f1cf9567f7c4991e11b7ae",
+            "git_sha": "7e970239f42cc10328c975872648b4b1464a249e",
             "installed_by": ["modules"]
           },
           "kilosort25/spikesort": {
             "branch": "main",
-            "git_sha": "242e7373896852e375f1cf9567f7c4991e11b7ae",
+            "git_sha": "7e970239f42cc10328c975872648b4b1464a249e",
             "installed_by": ["spikesort"]
           },
           "kilosort4/spikesort": {
             "branch": "main",
-            "git_sha": "242e7373896852e375f1cf9567f7c4991e11b7ae",
+            "git_sha": "7e970239f42cc10328c975872648b4b1464a249e",
             "installed_by": ["spikesort"]
           },
           "lupin/spikesort": {
             "branch": "main",
-            "git_sha": "242e7373896852e375f1cf9567f7c4991e11b7ae",
+            "git_sha": "7e970239f42cc10328c975872648b4b1464a249e",
             "installed_by": ["spikesort"]
           },
           "nwb/ecephys": {
             "branch": "main",
-            "git_sha": "242e7373896852e375f1cf9567f7c4991e11b7ae",
+            "git_sha": "7e970239f42cc10328c975872648b4b1464a249e",
             "installed_by": ["modules"]
           },
           "nwb/lfp": {
             "branch": "main",
-            "git_sha": "242e7373896852e375f1cf9567f7c4991e11b7ae",
+            "git_sha": "7e970239f42cc10328c975872648b4b1464a249e",
             "installed_by": ["modules"]
           },
           "nwb/units": {
             "branch": "main",
-            "git_sha": "242e7373896852e375f1cf9567f7c4991e11b7ae",
+            "git_sha": "7e970239f42cc10328c975872648b4b1464a249e",
             "installed_by": ["modules"]
           },
           "spykingcircus2/spikesort": {
             "branch": "main",
-            "git_sha": "242e7373896852e375f1cf9567f7c4991e11b7ae",
+            "git_sha": "7e970239f42cc10328c975872648b4b1464a249e",
             "installed_by": ["spikesort"]
           }
         }

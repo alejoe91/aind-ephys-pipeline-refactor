@@ -11,7 +11,10 @@
     ],
     "properties": {
         "input": {
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "format": "file-path",
             "exists": true,
             "schema": "assets/schema_input.json",
@@ -28,11 +31,13 @@
         "pipeline_version": {
             "type": "string",
             "pattern": "^1\\.5\\.[0-9]+$",
-            "description": "Version of the pipeline the parameters are compatible with. This should be updated when default parameters are changed in a way that is not backward compatible."
+            "default": "1.5.0",
+            "description": "Version of the pipeline the parameters are compatible with. This should be updated when default parameters are changed in a way that is not backward compatible.",
+            "hidden": true
         },
         "logging": {
             "type": "object",
-            "description": "Not used (steps log with the standard logging module). Logging configuration for the pipeline.",
+            "description": "Logging of every step: the standard logging module, or aind log-schema's structured records (pipeline, acquisition and process names, and stage_start / stage_complete / stage_error events).",
             "additionalProperties": false,
             "required": [
                 "package"
@@ -40,25 +45,32 @@
             "properties": {
                 "package": {
                     "type": "string",
+                    "enum": [
+                        "logging",
+                        "log-schema"
+                    ],
                     "default": "logging",
-                    "description": "The package name for which to configure logging."
+                    "description": "logging: the standard logging module, configured with logging_cfg (logging.basicConfig arguments). log-schema: aind log-schema's structured records (Code Ocean's default)."
                 },
                 "logging_cfg": {
                     "type": "object",
-                    "description": "Logging configuration for the pipeline.",
-                    "default": {}
+                    "description": "Logging configuration: logging.basicConfig arguments with package logging; with log-schema, a logging.config.dictConfig (with \"version\"), else log-schema's default configuration.",
+                    "default": {
+                        "level": "INFO",
+                        "format": "%(message)s"
+                    }
                 },
                 "acquisition_name": {
                     "type": "string",
-                    "description": "Name of the acquisition being processed (set by the pipeline from data_description.json)."
+                    "description": "Name of the acquisition in log-schema records. Default: per sample sheet row, its data_description.json name, else the row id. Set it to use one name for every row."
                 },
                 "pipeline_name": {
                     "type": "string",
                     "default": "AIND Ephys Pipeline",
-                    "description": "Name of the pipeline (set by the pipeline)."
+                    "description": "Name of the pipeline in log-schema records.",
+                    "hidden": true
                 }
-            },
-            "hidden": true
+            }
         },
         "global_job_kwargs": {
             "type": "object",
@@ -2801,7 +2813,7 @@
                                 },
                                 "max_jitter_ms": {
                                     "type": "number",
-                                    "default": 0.1,
+                                    "default": 0.2,
                                     "minimum": 0,
                                     "description": "Maximum jitter in milliseconds."
                                 },
@@ -2810,7 +2822,7 @@
                                         "number",
                                         "null"
                                     ],
-                                    "default": null,
+                                    "default": 1,
                                     "description": "Threshold for sparsification. If null, no sparsification."
                                 },
                                 "mean_sd_ratio_threshold": {
@@ -2871,7 +2883,7 @@
                                         "folder",
                                         "no-cache"
                                     ],
-                                    "default": "memory",
+                                    "default": "no-cache",
                                     "description": "Caching mode."
                                 },
                                 "memory_limit": {

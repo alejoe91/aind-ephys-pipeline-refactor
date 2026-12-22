@@ -25,6 +25,7 @@ include { NWB_LFP                } from '../modules/aind/nwb/lfp/main'
 include { NWB_ECEPHYS            } from '../modules/aind/nwb/ecephys/main'
 include { NWB_UNITS              } from '../modules/aind/nwb/units/main'
 include { SPIKESORT              } from '../subworkflows/aind/spikesort/main'
+include { stepParams             } from '../subworkflows/local/utils_nfcore_aind_ephys_pipeline'
 
 workflow AIND_EPHYS {
 
@@ -40,8 +41,8 @@ workflow AIND_EPHYS {
     def sorter = params.spikesorting.sorter
     println "SORTER: ${sorter}"
 
-    // Each row: [ meta [id, out], input type, the s3:// session read in place (AIND on S3, otherwise null), streams to
-    // skip, start, end, its metadata files, its raw session (none when read in place) ]
+    // Each row: [ meta [id, out, acquisition], input type, the s3:// session read in place (AIND on S3, otherwise
+    // null), streams to skip, start, end, its metadata files, its raw session (none when read in place) ]
     def multi = samplesheet.size() > 1
     def rows = samplesheet.collect { row, input_type, input_path, skip_streams_field, start_field, end_field ->
         def session = input_path.toString().replaceAll('/+$', '')
@@ -64,7 +65,11 @@ workflow AIND_EPHYS {
             error "No metadata files (*.json) in the AIND session ${session} (row ${row.id})"
         }
         def data = streaming ? [] : file(session, checkIfExists: true)
-        def meta = row + [ out: multi ? "${row.id}/".toString() : '' ]
+        // the acquisition name of the steps' log-schema records: the session's data_description.json name (as in
+        // 1.5.3), else the row id
+        def data_description = metadata.find { f -> f.name == 'data_description.json' }
+        def acquisition = data_description ? new groovy.json.JsonSlurper().parseText( data_description.text ).name : null
+        def meta = row + [ out: multi ? "${row.id}/".toString() : '', acquisition: acquisition ?: row.id ]
         [ meta, input_type, streaming ? session : null, skip_streams, start, end, metadata, data ]
     }
     // by row id: the row's meta, and its metadata files and raw session (staged into every task that reads them)
@@ -90,8 +95,9 @@ workflow AIND_EPHYS {
     // Job dispatch (one task per row): its streams, split per recording segment and shank (job_<recording>.json)
     EPHYS_JOBDISPATCH ( ch_rows, stepParams( [ 'job_dispatch' ] ) )
     // one item per job, so every following step runs per shank. meta: id (the recording, which names every output),
-    // row (the sample sheet row's id), out (its results prefix), stream, segment and shank (null when not split),
-    // row_jobs and stream_jobs (the row's and the stream's number of jobs) and row_streams (the row's number of streams)
+    // row (the sample sheet row's id), out (its results prefix), acquisition (its log-schema acquisition name),
+    // stream, segment and shank (null when not split), row_jobs and stream_jobs (the row's and the stream's number of
+    // jobs) and row_streams (the row's number of streams)
     def ch_jobs = EPHYS_JOBDISPATCH.out.jobs.flatMap { meta, jobs ->
         def row_jobs = [jobs].flatten()
         def metas = row_jobs.collect { job -> jobMeta( meta, job, row_jobs.size() ) }
@@ -190,7 +196,8 @@ workflow AIND_EPHYS {
 
     // Quality control collection: one quality_control.json per row
     EPHYS_QCCOLLECTOR (
-        perRow( EPHYS_QUALITYCONTROL.out.json, rowMeta ).join( perRow( EPHYS_QUALITYCONTROL.out.figures , rowMeta ), failOnMismatch: true )
+        perRow( EPHYS_QUALITYCONTROL.out.json, rowMeta ).join( perRow( EPHYS_QUALITYCONTROL.out.figures , rowMeta ), failOnMismatch: true ),
+        stepParams( [] )
     )
 
     // NWB: the LFP per stream in parallel (alongside sorting), one NWB file per block/segment, then the units added
@@ -201,17 +208,18 @@ workflow AIND_EPHYS {
         NWB_LFP (
             ch_jobs
                 .map { meta, job ->
-                    [ groupKey( [ id: meta.stream, row: meta.row, row_streams: meta.row_streams ], meta.stream_jobs ), job ]
+                    [ groupKey( [ id: meta.stream, row: meta.row, acquisition: meta.acquisition, row_streams: meta.row_streams ], meta.stream_jobs ), job ]
                 }
                 .groupTuple()
                 .map { key, jobs -> [ key.getGroupTarget(), jobs.sort { f -> f.name }, rowFiles[key.getGroupTarget().row][1] ] },
             stepParams( [ 'nwb_ecephys' ] )
         )
-        // the row's LFP Zarrs (locations, read in place), once all its streams are done
+        // the row's LFP Zarrs (locations, read in place), once all its streams are done; sorted, as they arrive in any
+        // order and NWB_ECEPHYS hashes the list: unsorted, it reran (and NWB_UNITS after it) on -resume
         ch_lfp = NWB_LFP.out.lfp
             .map { meta, zarrs -> [ groupKey( rowMeta[meta.row], meta.row_streams ), [zarrs].flatten().collect { zarr -> zarr.toUriString() } ] }
             .groupTuple()
-            .map { key, zarrs -> [ key.getGroupTarget(), zarrs.flatten() ] }
+            .map { key, zarrs -> [ key.getGroupTarget(), zarrs.flatten().sort() ] }
     }
     NWB_ECEPHYS (
         ch_rows.map { r -> [ r[0], r[6], r[7] ] }
@@ -220,9 +228,10 @@ workflow AIND_EPHYS {
         stepParams( [ 'nwb_ecephys' ] )
     )
     // the analyzers of the row's sorted jobs (a skipped job has a placeholder instead), once curation has written their
-    // unit labels, and every job's unit labels
+    // unit labels, and every job's unit labels. The analyzers are sorted, as they arrive in any order and NWB_UNITS
+    // hashes the list (a val): unsorted, it reran on -resume
     def ch_row_analyzers = perRow( EPHYS_CURATION.out.analyzer.map { meta, analyzer -> [ meta, meta.status == 'ok' ? analyzer : null ] }, rowMeta )
-        .map { meta, analyzers -> [ meta, analyzers.findAll { a -> a != null } ] }
+        .map { meta, analyzers -> [ meta, analyzers.findAll { a -> a != null }.sort { a -> a.toString() } ] }
     def ch_row_unit_labels = perRow( EPHYS_CURATION.out.curated.map { meta, unit_labels, _curation, _curated -> [ meta, unit_labels ] }, rowMeta )
         .map { meta, unit_labels -> [ meta, unit_labels.flatten() ] }
     NWB_UNITS (
@@ -261,15 +270,6 @@ workflow AIND_EPHYS {
 }
 
 //
-// A step's params.json (JSON text): global_job_kwargs and the given sections of the parameters, in the layout of
-// assets/default_params.json, plus any extra entries. Only these go into the task's hash, so changing another step's
-// parameters does not invalidate it on -resume.
-//
-def stepParams(List sections, Map extra = [:]) {
-    return groovy.json.JsonOutput.prettyPrint( groovy.json.JsonOutput.toJson( params.subMap( [ 'global_job_kwargs' ] + sections ) + extra ) )
-}
-
-//
 // The preprocessed recording's description only (preprocessed_<recording>.json / .pkl), without its traces folder
 //
 def descriptionOf(preprocessed) {
@@ -296,5 +296,5 @@ def jobMeta(row, job, int row_jobs) {
     def shank = parts.last().startsWith('group') ? parts.last().substring(5) : null
     def segment = parts.findAll { part -> part.startsWith('recording') }.last().substring(9)
     def stream = recording.replaceFirst(~'_recording\\d*(_group\\d+)?$', '')
-    return [ id: recording, row: row.id, out: row.out, stream: stream, segment: segment ?: null, shank: shank, row_jobs: row_jobs ]
+    return [ id: recording, row: row.id, out: row.out, acquisition: row.acquisition, stream: stream, segment: segment ?: null, shank: shank, row_jobs: row_jobs ]
 }

@@ -2,7 +2,7 @@
 # spikesort_kilosort25 step of the AIND ephys pipeline
 # MIT License, Copyright (c) 2023 Allen Institute for Neural Dynamics (see LICENSE at the repository root)
 # Inputs are passed as arguments (staged by Nextflow in the task directory); outputs are written there.
-import exit_codes
+import utils
 import argparse
 import warnings
 
@@ -38,6 +38,7 @@ cli = argparse.ArgumentParser(description="spikesort_kilosort25 step of the AIND
 cli.add_argument("--preprocessed", dest="preprocessed", nargs="+", required=True)
 cli.add_argument("--binary", dest="binary", nargs="*", default=[])
 cli.add_argument("--params", dest="params", required=True)   # this step's parameters (params.json written by the module)
+cli.add_argument("--acquisition-name", dest="acquisition_name", default=None)   # the session's acquisition name in log-schema records (passed by the pipeline)
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli.add_argument("--pipeline-url", dest="pipeline_url", required=True)   # recorded as the code URL in the processing metadata
 cli.add_argument("--pipeline-version", dest="pipeline_version", required=True)   # recorded as the code version
@@ -57,7 +58,7 @@ def run() -> None:
 
     SKIP_MOTION_CORRECTION = spikesorting_params.get("skip_motion_correction", False)
     RAISE_IF_FAILS = spikesorting_params.get("raise_if_fails", True)
-    MIN_DRIFT_CHANNELS = int(spikesorting_params.get("min_drift_channels", 96))
+    MIN_DRIFT_CHANNELS = int(spikesorting_params.get("min_drift_channels", 64))
     N_JOBS = spikesorting_params.get("n_jobs", -1)
     N_JOBS = float(N_JOBS) if isinstance(N_JOBS, str) and N_JOBS.startswith("0.") else int(N_JOBS)
 
@@ -65,9 +66,8 @@ def run() -> None:
     N_JOBS = cli_args.n_jobs
 
     # setup logging before any other logging call
-    logging.basicConfig(level="INFO", stream=sys.stdout, format="%(message)s")
+    utils.setup_logging(full_params.get("logging"), "Spike Sorting Kilosort2.5", cli_args.acquisition_name)
 
-    logging.info("Begin processing...", extra={"event_type": "stage_start"})
 
     data_process_prefix = "data_process_spikesorting"
 
@@ -111,15 +111,15 @@ def run() -> None:
         try:
             if binary_json_file.is_file():
                 logging.info(f"Loading recording from binary JSON")
-                recording = exit_codes.retry_transient(si.load, binary_json_file, base_folder=preprocessed_folder)
+                recording = utils.retry_transient(si.load, binary_json_file, base_folder=preprocessed_folder)
             elif binary_pickle_file.is_file():
                 logging.info(f"Loading recording from binary PKL")
-                recording = exit_codes.retry_transient(si.load, binary_pickle_file, base_folder=preprocessed_folder)
+                recording = utils.retry_transient(si.load, binary_pickle_file, base_folder=preprocessed_folder)
             else:
-                recording = exit_codes.retry_transient(si.load, recording_folder)
+                recording = utils.retry_transient(si.load, recording_folder)
             logging.info(recording)
         except Exception as e:
-            exit_codes.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
+            utils.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
             logging.info(f"Skipping spike sorting for {recording_name}.")
             # create an empty result file (needed for pipeline)
             sorting_output_folder.mkdir(parents=True, exist_ok=True)
@@ -188,14 +188,14 @@ def run() -> None:
                 spikesorted_raw_output_folder / recording_name / "spikeinterface_log.json", sorting_output_folder
             )
         except Exception as e:
-            exit_codes.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
+            utils.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
             log_file = spikesorted_raw_output_folder / recording_name / "spikeinterface_log.json"
             with open(log_file, "r") as f:
                 spike_sorter_log = json.load(f)
             logging.info("\n\tSPIKE SORTING FAILED!\nError log:\n")
             pprint(spike_sorter_log)
             if RAISE_IF_FAILS:
-                raise   # a failed sorting fails the task; bin/exit_codes.py gives its exit code
+                raise   # a failed sorting fails the task; bin/utils.py gives its exit code
             # save log to results; error.txt makes the module report the job as 'skipped'
             sorting_output_folder.mkdir(parents=True, exist_ok=True)
             shutil.copy(log_file, sorting_output_folder)
@@ -228,9 +228,8 @@ def run() -> None:
     t_sorting_end_all = time.perf_counter()
     elapsed_time_sorting_all = np.round(t_sorting_end_all - t_sorting_start_all, 2)
     logging.info(f"SPIKE SORTING time: {elapsed_time_sorting_all}s")
-    logging.info("Pipeline stage completed", extra={"event_type": "stage_complete"})
 
 
 if __name__ == "__main__":
-    # the failure becomes the exit code that tells Nextflow whether to retry (bin/exit_codes.py, conf/base.config)
-    exit_codes.run(run)
+    # the failure becomes the exit code that tells Nextflow whether to retry (bin/utils.py, conf/base.config)
+    utils.run(run)

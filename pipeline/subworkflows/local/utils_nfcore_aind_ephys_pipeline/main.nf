@@ -1,6 +1,7 @@
 /*
  * Parameter helpers called from main.nf: dotted/App Panel text values converted to the schema's types, unknown keys
- * in open sections reported, and the key order Nextflow loses when merging a -params-file restored.
+ * in open sections reported, and the key order Nextflow loses when merging a -params-file restored; and stepParams, each
+ * step's parameters, called from workflows/aind_ephys.nf.
  */
 
 // Dotted names that arrive as flat top-level keys moved into the nested parameters, in place: Nextflow nests dotted
@@ -32,13 +33,17 @@ def typeParams(Map values, Map node, Map root) {
             values[kebab] = values[kebab] instanceof Map && value instanceof Map ? mergeOrder( values[kebab], value ) : value
         }
     }
-    values.each { key, value ->
+    values.keySet().toList().each { key ->
+        def value = values[key]
         def child = schemaNode( node?.properties?.get(key) ?: (node?.additionalProperties instanceof Map ? node.additionalProperties : null), root )
         if( value instanceof Map ) {
             typeParams( value, child, root )
         }
         else if( value instanceof String && child ) {
-            values[key] = fromText( value, child, root )
+            def typed = fromText( value, child, root )
+            // a top-level command-line value (e.g. --input null) is read-only: it is replaced only once removed
+            values.remove(key)
+            values[key] = typed
         }
     }
 }
@@ -135,4 +140,13 @@ def singleSession(Map values) {
         error "input_url / DATA_PATH must be an s3:// URI or an absolute path: ${path}"
     }
     return [ [ [ id: path.tokenize('/')[-1] ], values.job_dispatch.input, path, [], [], [] ] ]
+}
+
+//
+// A step's params.json (JSON text): global_job_kwargs, logging and the given sections of the parameters, in the layout of
+// assets/default_params.json, plus any extra entries. Only these go into the task's hash, so changing another step's
+// parameters does not invalidate it on -resume.
+//
+def stepParams(List sections, Map extra = [:]) {
+    return groovy.json.JsonOutput.prettyPrint( groovy.json.JsonOutput.toJson( params.subMap( [ 'global_job_kwargs', 'logging' ] + sections ) + extra ) )
 }

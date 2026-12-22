@@ -1,7 +1,12 @@
-# Exit codes of the AIND ephys pipeline (from spirpinias/zarrlazyread, bin/exit_codes.py)
-# MIT License, Copyright (c) The spirpinias/zarrlazyread team
-"""Exit codes of the scripts in bin/, aligned with the retry policy in conf/base.config, and the in-script retry of
-transient S3 / network errors.
+# Shared helpers of the AIND ephys pipeline scripts: logging, and exit codes (from spirpinias/zarrlazyread,
+# bin/exit_codes.py; MIT License, Copyright (c) The spirpinias/zarrlazyread team)
+"""Logging setup and exit codes of the scripts in bin/.
+
+Logging: setup_logging() configures logging from the step's `logging` parameters as the 1.5.3 steps did (the standard
+logging module, or aind log-schema's structured records), and run() logs the stage_complete / stage_error events.
+
+Exit codes are aligned with the retry policy in conf/base.config, with the in-script retry of transient S3 / network
+errors.
 
 A script's failure is turned into the exit code that tells Nextflow what to do:
 
@@ -18,10 +23,12 @@ the kernel for exceeding its container's memory cannot run any of this: it exits
 records an exit code (the whole AWS Batch container is killed), Nextflow sets Integer.MAX_VALUE, which
 conf/base.config also retries.
 
-Usage, at the end of a script:  exit_codes.run(main)
-In a handler that carries on after a failure (skips a recording, writes an empty result): exit_codes.raise_if_retryable(e)
+Usage: utils.setup_logging(params.get("logging"), "<process name>", cli_args.acquisition_name) before the first log
+record, and at the end of a script:  utils.run(main)
+In a handler that carries on after a failure (skips a recording, writes an empty result): utils.raise_if_retryable(e)
 first, so an out-of-memory or S3 error fails the task (and Nextflow retries it) instead of producing a partial result.
 """
+import logging
 import random
 import sys
 import time
@@ -158,15 +165,49 @@ def _log_cpu_use(cpu_start, t_start):
     print(f"TIME cpu: {used:.0f} core-s over {wall:.0f} s = {cores:.1f} cores on average{of}", flush=True)
 
 
+def setup_logging(logging_params, process_name, acquisition_name):
+    """Configure logging from the step's `logging` parameters, as the 1.5.3 steps did, and log the stage_start event.
+
+    - none: INFO records, message only, on stdout
+    - package "logging": logging.basicConfig(**logging_cfg) on stdout
+    - package "log-schema": aind log-schema's structured records, carrying the pipeline, acquisition and process names.
+      logging_cfg is its logging.config.dictConfig only when it is one (it has "version"); otherwise log-schema's
+      default configuration (the defaults' logging_cfg is basicConfig arguments, which dictConfig rejects).
+    The acquisition name: logging.acquisition_name if set, else acquisition_name (the session's, which the workflow
+    passes as --acquisition-name), else "unknown" (as in 1.5.3).
+    """
+    logging_params = logging_params or {}
+    logging_cfg = logging_params.get("logging_cfg") or {}
+    if logging_params.get("package") == "log-schema":
+        import log_schema
+
+        log_schema.setup_logging(
+            config=logging_cfg if "version" in logging_cfg else None,
+            model={
+                "pipeline_name": logging_params.get("pipeline_name") or "AIND Ephys Pipeline",
+                "acquisition_name": logging_params.get("acquisition_name") or acquisition_name or "unknown",
+                "process_name": process_name,
+            },
+        )
+    elif logging_params.get("package") == "logging":
+        logging.basicConfig(stream=sys.stdout, **logging_cfg)
+    else:
+        logging.basicConfig(level="INFO", stream=sys.stdout, format="%(message)s")
+    logging.info("Begin processing...", extra={"event_type": "stage_start"})
+
+
 def run(main):
-    """Run a script's main(); on failure, print the traceback and exit with the code for the failure. Either way,
-    log the CPU the script used (all of its processes; see _container_cpu_seconds)."""
+    """Run a script's main() and log stage_complete; on failure, log stage_error, print the traceback and exit with
+    the code for the failure. Either way, log the CPU the script used (all of its processes; see
+    _container_cpu_seconds)."""
     cpu_start, t_start = _container_cpu_seconds(), time.perf_counter()
     try:
         main()
+        logging.info("Pipeline stage completed", extra={"event_type": "stage_complete"})
     except (SystemExit, KeyboardInterrupt):
         raise
     except BaseException as exc:
+        logging.error("Pipeline stage failed", exc_info=exc, extra={"event_type": "stage_error"})
         code = exit_code(exc)
         traceback.print_exc()
         print(f"ERROR ({_LABEL[code]}, exit code {code}): {type(exc).__name__}: {exc}", file=sys.stderr)

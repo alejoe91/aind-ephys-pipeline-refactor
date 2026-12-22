@@ -1,0 +1,9 @@
+{
+    "logging": {
+        "package": "log-schema"
+    },
+    "job_dispatch": {
+        "timestamps_strategy": "drop",
+        "min_recording_duration": 300
+    }
+}

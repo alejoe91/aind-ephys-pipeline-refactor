@@ -2,7 +2,7 @@
 # quality_control_collector step of the AIND ephys pipeline
 # MIT License, Copyright (c) 2023 Allen Institute for Neural Dynamics (see LICENSE at the repository root)
 # Inputs are passed as arguments (staged by Nextflow in the task directory); outputs are written there.
-import exit_codes
+import utils
 import argparse
 import sys
 import re
@@ -20,6 +20,8 @@ from aind_data_schema.core.quality_control import QualityControl
 cli = argparse.ArgumentParser(description="quality_control_collector step of the AIND ephys pipeline")
 cli.add_argument("--qc-json", dest="qc_json", nargs="+", required=True)
 cli.add_argument("--qc-figures", dest="qc_figures", nargs="+", required=True)
+cli.add_argument("--params", dest="params", required=True)   # this step's parameters (params.json written by the module): logging
+cli.add_argument("--acquisition-name", dest="acquisition_name", default=None)   # the session's acquisition name in log-schema records (passed by the pipeline)
 cli_args = cli.parse_args()
 
 # Nextflow stages every input into the task directory; outputs are written there too
@@ -31,9 +33,9 @@ def run() -> None:
     t_qc_start_all = time.perf_counter()
 
     # setup logging before any other logging call
-    logging.basicConfig(level="INFO", stream=sys.stdout, format="%(message)s")
-
-    logging.info("Begin processing...", extra={"event_type": "stage_start"})
+    with open(cli_args.params, "r") as f:
+        full_params = json.load(f)
+    utils.setup_logging(full_params.get("logging"), "QC collector", cli_args.acquisition_name)
 
     logging.info("\nEPHYS QC COLLECTION")
     # find quality_metrics JSON files among the --qc-json inputs
@@ -121,10 +123,9 @@ def run() -> None:
     elapsed_time_qc_all = np.round(t_qc_end_all - t_qc_start_all, 2)
 
     logging.info(f"EPHYS QC COLLECTION time: {elapsed_time_qc_all}s")
-    logging.info("Pipeline stage completed", extra={"event_type": "stage_complete"})
     
 
 
 if __name__ == "__main__":
-    # the failure becomes the exit code that tells Nextflow whether to retry (bin/exit_codes.py, conf/base.config)
-    exit_codes.run(run)
+    # the failure becomes the exit code that tells Nextflow whether to retry (bin/utils.py, conf/base.config)
+    utils.run(run)

@@ -4,15 +4,17 @@
 Code Ocean passes only the parameters listed in its App Panel, each as `--<param_name> <value>` text. Every value of
 pipeline/nextflow_schema.json gets its own entry, named by its dotted path
 (e.g. postprocessing.extensions.amplitude_scalings.handle_collisions), which Nextflow turns back into the nested
-parameter. Defaults come from pipeline/assets/default_params.json; main.nf converts the text to the schema's types.
+parameter. Defaults come from pipeline/assets/default_params.json, with the Code Ocean overrides of
+pipeline/assets/codeocean_params.json merged over it (Code Ocean passes every field, so these are its defaults); main.nf
+converts the text to the schema's types.
 
 - enums and booleans: a list to pick from; everything else: text
 - lists: comma-separated text; free-form objects (e.g. job_kwargs) and nested lists: JSON text
-- left out: keys marked "hidden" in the schema (not used by this pipeline), keys with no default (e.g. optional metric
+- left out: keys marked "hidden" in the schema (not used by this pipeline, and pipeline_version), keys with no default (e.g. optional metric
   params: set them with -params-file) and empty-text defaults: Nextflow reads `--<name> ''` as `true`, so a field must
   never be blank
 - the session is the data asset mounted as `input` (Code Ocean passes its S3 location as --input_url), in the format
-  job_dispatch.input; the sample sheet (--input) has no field, as a blank one would arrive as `true`
+  job_dispatch.input, unless the optional sample sheet field (--input, default `null`) points to a CSV
 - grouped in Code Ocean's "categories": one per top-level section, one per sorter (spikesorting.<sorter>), and
   "Pipeline options" first (FIRST and top-level values)
 - entries other than "parameters" and "categories" in an existing app-panel.json (e.g. datasets) are kept
@@ -31,6 +33,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCHEMA = REPO_ROOT / "pipeline" / "nextflow_schema.json"
 DEFAULTS = REPO_ROOT / "pipeline" / "assets" / "default_params.json"
+CODEOCEAN = REPO_ROOT / "pipeline" / "assets" / "codeocean_params.json"   # Code Ocean overrides of DEFAULTS
 PANEL = REPO_ROOT / ".codeocean" / "app-panel.json"
 FIRST = ["spikesorting.sorter", "job_dispatch.input"]   # shown at the top of the panel
 
@@ -73,10 +76,22 @@ def leaves(node, value, path, schema):
         yield ".".join(path), node, value
 
 
+def merge(base, over, path=""):
+    """over merged into base key by key; (base, dotted paths of over's values)."""
+    paths = []
+    for key, value in over.items():
+        if isinstance(value, dict) and isinstance(base.get(key), dict) and value:
+            paths += merge(base[key], value, f"{path}{key}.")[1]
+        else:
+            base[key] = value
+            paths.append(path + key)
+    return base, paths
+
+
 def category(path, schema):
     """(id, name, description) of the panel section a value's dotted path belongs to."""
     if path in FIRST or "." not in path:
-        return "pipeline_options", "Pipeline options", "Spike sorter, input format and pipeline version."
+        return "pipeline_options", "Pipeline options", "Spike sorter, input format and optional sample sheet."
     keys = path.split(".")
     node = resolve(schema["properties"][keys[0]], schema)
     if keys[0] == "spikesorting" and keys[1] in node["properties"]:
@@ -114,8 +129,12 @@ def entry(name, node, default):
 
 def build():
     schema = json.loads(SCHEMA.read_text())
-    defaults = json.loads(DEFAULTS.read_text())
+    defaults, overrides = merge(json.loads(DEFAULTS.read_text()), json.loads(CODEOCEAN.read_text()))
     params = {name: entry(name, node, default) for name, node, default in leaves(schema, defaults, [], schema)}
+    # an override without a panel field would be silently dropped on Code Ocean
+    missing = [p for p in overrides if p not in params]
+    if missing:
+        sys.exit(f"{CODEOCEAN.relative_to(REPO_ROOT)}: no App Panel field for {', '.join(missing)} (hidden, unknown or blank)")
     order = [n for n in FIRST if n in params] + [n for n in params if n not in FIRST]
     categories = {}
     for name in order:

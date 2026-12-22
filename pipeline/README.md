@@ -86,7 +86,8 @@ Choose the sorter with `--spikesorting.sorter` (`kilosort4` by default). Every p
 pipeline, described in [`pipeline/nextflow_schema.json`](pipeline/nextflow_schema.json); override them with dotted
 names on the command line (`--preprocessing.filter_type bandpass`) or with `-params-file my_params.json`. On Code
 Ocean, every parameter is a field of the generated App Panel ([`.codeocean/app-panel.json`](.codeocean/app-panel.json)). There,
-the session is the data asset mounted as `input` (read from `--input_url`), in the format `job_dispatch.input`.
+the session is the data asset mounted as `input` (read from `--input_url`), in the format `job_dispatch.input`, or the
+sessions of the sample sheet CSV given in the optional `input` field.
 
 For input layouts, profiles, parameters, compute resources and troubleshooting, see the
 [usage documentation](docs/usage.md).

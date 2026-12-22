@@ -2,7 +2,7 @@
 # curation step of the AIND ephys pipeline
 # MIT License, Copyright (c) 2023 Allen Institute for Neural Dynamics (see LICENSE at the repository root)
 # Inputs are passed as arguments (staged by Nextflow in the task directory); outputs are written there.
-import exit_codes
+import utils
 import argparse
 import warnings
 
@@ -58,6 +58,7 @@ MAX_MISSING_BOMBCELL_METRICS = 2
 cli = argparse.ArgumentParser(description="curation step of the AIND ephys pipeline", allow_abbrev=False)
 cli.add_argument("--postprocessed", dest="postprocessed", nargs="+", required=True)
 cli.add_argument("--params", dest="params", required=True)   # this step's parameters (params.json written by the module)
+cli.add_argument("--acquisition-name", dest="acquisition_name", default=None)   # the session's acquisition name in log-schema records (passed by the pipeline)
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli.add_argument("--pipeline-url", dest="pipeline_url", required=True)   # recorded as the code URL in the processing metadata
 cli.add_argument("--pipeline-version", dest="pipeline_version", required=True)   # recorded as the code version
@@ -91,7 +92,7 @@ def is_placeholder(location):
         import fsspec
 
         fs, path = fsspec.core.url_to_fs(location)
-        return exit_codes.retry_transient(fs.exists, f"{path}/placeholder.npy")
+        return utils.retry_transient(fs.exists, f"{path}/placeholder.npy")
     return (Path(location) / "placeholder.npy").is_file()
 
 
@@ -192,9 +193,8 @@ def run() -> None:
     si.set_global_job_kwargs(**job_kwargs)
 
     # setup logging before any other logging call
-    logging.basicConfig(level="INFO", stream=sys.stdout, format="%(message)s")
+    utils.setup_logging(full_params.get("logging"), "Curation", cli_args.acquisition_name)
 
-    logging.info("Begin processing...", extra={"event_type": "stage_start"})
 
     logging.info(f"Running curation with the following parameters:")
 
@@ -219,7 +219,7 @@ def run() -> None:
             create_mock_results(recording_name)
             continue
         # only the extensions curation reads are loaded (below), never waveforms / principal_components
-        analyzer = exit_codes.retry_transient(
+        analyzer = utils.retry_transient(
             si.load, postprocessed_folder, load_extensions=False, backend_options=backend_options
         )
         logging.info(f"Curating recording: {recording_name}")
@@ -230,12 +230,12 @@ def run() -> None:
         # template_similarity for SLAy. select_units() below copies only the extensions loaded so far; a missing
         # `templates` makes SLAy recompute it from the recording (read from S3 on 1 CPU: hours per probe)
         for extension_name in ("random_spikes", "templates", "template_similarity"):
-            exit_codes.retry_transient(analyzer.get_extension, extension_name, what=f"loading {extension_name}")
+            utils.retry_transient(analyzer.get_extension, extension_name, what=f"loading {extension_name}")
 
         # UnitRefine (noise/mua/sua)
         n_units = len(analyzer.unit_ids)
-        qm_ext = exit_codes.retry_transient(analyzer.get_extension, "quality_metrics", what="loading quality_metrics")
-        tm_ext = exit_codes.retry_transient(analyzer.get_extension, "template_metrics", what="loading template_metrics")
+        qm_ext = utils.retry_transient(analyzer.get_extension, "quality_metrics", what="loading quality_metrics")
+        tm_ext = utils.retry_transient(analyzer.get_extension, "template_metrics", what="loading template_metrics")
 
         curation_outputs = {"total_units": n_units}
         curation_params["recording_name"] = recording_name
@@ -452,7 +452,7 @@ def run() -> None:
             logging.info(f"\tSLAy found {len(potential_merges)} potential merges")
             curation_notes += f"SLAy found {len(potential_merges)} potential merges\n"
         except Exception as e:
-            exit_codes.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
+            utils.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
             logging.info(f"Error computing SLAy potential merges: {e}")
             potential_merges = []
             n_slay_merges = None
@@ -558,9 +558,8 @@ def run() -> None:
     t_curation_end_all = time.perf_counter()
     elapsed_time_curation_all = np.round(t_curation_end_all - t_curation_start_all, 2)
     logging.info(f"CURATION time: {elapsed_time_curation_all}s")
-    logging.info("Pipeline stage completed", extra={"event_type": "stage_complete"})
 
 
 if __name__ == "__main__":
-    # the failure becomes the exit code that tells Nextflow whether to retry (bin/exit_codes.py, conf/base.config)
-    exit_codes.run(run)
+    # the failure becomes the exit code that tells Nextflow whether to retry (bin/utils.py, conf/base.config)
+    utils.run(run)

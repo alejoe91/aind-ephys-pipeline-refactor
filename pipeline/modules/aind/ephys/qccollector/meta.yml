@@ -27,6 +27,10 @@ input:
         type: directory
         description: The row's quality control figures, one folder per recording, from EPHYS_QUALITYCONTROL
         pattern: "quality_control_*"
+  - step_params:
+      type: string
+      description: |
+        JSON text of the step's parameters (`global_job_kwargs` and `logging`), written to params.json in the task
 output:
   json:
     - - meta:

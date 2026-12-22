@@ -2,7 +2,7 @@
 # nwb_ecephys step of the AIND ephys pipeline
 # MIT License, Copyright (c) 2023 Allen Institute for Neural Dynamics (see LICENSE at the repository root)
 # Inputs are passed as arguments (staged by Nextflow in the task directory); outputs are written there.
-import exit_codes
+import utils
 import argparse
 """ Writes RAW ephys and LFP to an NWB file """
 
@@ -54,6 +54,7 @@ cli.add_argument("--session", dest="session", required=True)
 cli.add_argument("--job", dest="job", nargs="+", required=True)
 cli.add_argument("--lfp", dest="lfp", nargs="*", default=[])   # the LFP Zarrs from NWB_LFP (read in place)
 cli.add_argument("--params", dest="params", required=True)   # this step's parameters, params.json written by the module
+cli.add_argument("--acquisition-name", dest="acquisition_name", default=None)   # the session's acquisition name in log-schema records (passed by the pipeline)
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli_args = cli.parse_args()
 
@@ -87,9 +88,8 @@ def run() -> None:
     si.set_global_job_kwargs(**job_kwargs)
 
     # setup logging before any other logging call
-    logging.basicConfig(level="INFO", stream=sys.stdout, format="%(message)s")
+    utils.setup_logging(full_params.get("logging"), "NWB Packaging Ecephys", cli_args.acquisition_name)
 
-    logging.info("Begin processing...", extra={"event_type": "stage_start"})
     logging.info("\n\nNWB EXPORT ECEPHYS")
 
     logging.info(f"Running NWB conversion with the following parameters:")
@@ -194,7 +194,7 @@ def run() -> None:
                         from aind_nwb_utils.utils import create_base_nwb_file
                         nwbfile = create_base_nwb_file(Path(input_folder))
                     except Exception as e:
-                        exit_codes.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
+                        utils.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
                         logging.info(f"Failed to create base NWB file from metadata: {e}")
 
                 if nwbfile is None:
@@ -269,7 +269,7 @@ def run() -> None:
                     else:
                         recording_job_dicts_sorted = recording_job_dicts
                     for recording_job_dict in recording_job_dicts_sorted:
-                        recording = exit_codes.retry_transient(si.load, recording_job_dict["recording_dict"], base_folder=data_folder)
+                        recording = utils.retry_transient(si.load, recording_job_dict["recording_dict"], base_folder=data_folder)
                         recording_name = recording_job_dict["recording_name"]
                         skip_times = recording_job_dict.get("skip_times", False)
                         if skip_times:
@@ -462,7 +462,7 @@ def run() -> None:
                         lfp_uri = lfp_zarrs.get(f"lfp_{block_str}_{stream_name}_{recording_str}.zarr")
                         if lfp_uri is None:
                             raise FileNotFoundError(f"No LFP from NWB_LFP for {block_str}_{stream_name}_{recording_str}")
-                        recording_lfp = exit_codes.retry_transient(si.load, lfp_uri)
+                        recording_lfp = utils.retry_transient(si.load, lfp_uri)
                         # name the electrode groups after the probe device, as for the recording
                         lfp_groups = recording_lfp.get_channel_groups()
                         if len(np.unique(lfp_groups)) == 1:
@@ -509,9 +509,8 @@ def run() -> None:
     t_export_end = time.perf_counter()
     elapsed_time_export = np.round(t_export_end - t_export_start, 2)
     logging.info(f"NWB EXPORT ECEPHYS time: {elapsed_time_export}s")
-    logging.info("Pipeline stage completed", extra={"event_type": "stage_complete"})
 
 
 if __name__ == "__main__":
-    # the failure becomes the exit code that tells Nextflow whether to retry (bin/exit_codes.py, conf/base.config)
-    exit_codes.run(run)
+    # the failure becomes the exit code that tells Nextflow whether to retry (bin/utils.py, conf/base.config)
+    utils.run(run)

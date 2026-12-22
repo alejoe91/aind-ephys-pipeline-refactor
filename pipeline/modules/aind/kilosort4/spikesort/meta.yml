@@ -45,7 +45,7 @@ input:
   - step_params:
       type: string
       description: |
-        JSON text of the step's parameters (`global_job_kwargs`, `preprocessing`, `spikesorting.sorter` and
+        JSON text of the step's parameters (`global_job_kwargs`, `logging`, `preprocessing`, `spikesorting.sorter` and
         `spikesorting.kilosort4`), written to params.json in the task
 output:
   sorted:

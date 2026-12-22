@@ -37,14 +37,38 @@
             ]
         },
         {
-            "id": "f4dab3e414ab037f",
+            "id": "140f86aae51ab9e1",
             "category": "pipeline_options",
-            "name": "pipeline_version",
-            "param_name": "pipeline_version",
-            "description": "Version of the pipeline the parameters are compatible with. This should be updated when default parameters are changed in a way that is not backward compatible.",
+            "name": "input",
+            "param_name": "input",
+            "description": "Sample sheet (CSV) with one row per session: id,input,path,skip_streams,start,end. input: aind (path = the session folder: s3:// is read in place, a local folder is staged), spikeglx / openephys (path = the session folder), nwb (path = the .nwb file), spikeinterface (path = a recording saved by SpikeInterface). skip_streams: ';'-separated substrings of stream names not to process. start/end: seconds of every stream to work on (empty: whole recording). Several rows: each session's results under <outdir>/<id>/. Without it, the one session at input_url is processed. (null: none)",
             "type": "text",
             "value_type": "string",
-            "default_value": "1.5.0"
+            "default_value": "null"
+        },
+        {
+            "id": "853b2e8a79613aee",
+            "category": "logging",
+            "name": "logging.package",
+            "param_name": "logging.package",
+            "description": "logging: the standard logging module, configured with logging_cfg (logging.basicConfig arguments). log-schema: aind log-schema's structured records (Code Ocean's default).",
+            "type": "list",
+            "value_type": "string",
+            "default_value": "log-schema",
+            "extra_data": [
+                "logging",
+                "log-schema"
+            ]
+        },
+        {
+            "id": "0e6509a14e976baf",
+            "category": "logging",
+            "name": "logging.logging_cfg",
+            "param_name": "logging.logging_cfg",
+            "description": "Logging configuration: logging.basicConfig arguments with package logging; with log-schema, a logging.config.dictConfig (with \"version\"), else log-schema's default configuration. (JSON object)",
+            "type": "text",
+            "value_type": "string",
+            "default_value": "{\"level\":\"INFO\",\"format\":\"%(message)s\"}"
         },
         {
             "id": "57ccbe9790392f3c",
@@ -121,7 +145,7 @@
             "description": "What to do with recordings with faulty timestamps: 'skip' (no check), 'reset' (reset timestamps), or 'drop' (do not process the recording).",
             "type": "list",
             "value_type": "string",
-            "default_value": "reset",
+            "default_value": "drop",
             "extra_data": [
                 "skip",
                 "reset",
@@ -136,7 +160,7 @@
             "description": "Minimum duration in seconds for a recording to be processed. -1 means this check is disabled.",
             "type": "text",
             "value_type": "string",
-            "default_value": "-1"
+            "default_value": "300"
         },
         {
             "id": "c707e56840c8d3b3",
@@ -4211,7 +4235,12 @@
         {
             "id": "pipeline_options",
             "name": "Pipeline options",
-            "description": "Spike sorter, input format and pipeline version."
+            "description": "Spike sorter, input format and optional sample sheet."
+        },
+        {
+            "id": "logging",
+            "name": "Logging",
+            "description": "Logging of every step: the standard logging module, or aind log-schema's structured records (pipeline, acquisition and process names, and stage_start / stage_complete / stage_error events)."
         },
         {
             "id": "global_job_kwargs",

@@ -5,7 +5,7 @@
 # shanks are recombined into the stream, its LFP is computed (filtered and resampled from the wide-band signal, or taken
 # from the LFP stream; agar-probe re-reference, spatial subsampling, decimation, highpass) and saved as
 # lfp_<block>_<stream>_<recording>.zarr with its timestamps. NWB_ECEPHYS writes these into the NWB files.
-import exit_codes
+import utils
 import warnings
 
 warnings.filterwarnings("ignore")
@@ -32,6 +32,7 @@ lfp_gap_tolerance_ms = 1
 cli = argparse.ArgumentParser(description="nwb_lfp step of the AIND ephys pipeline", allow_abbrev=False)
 cli.add_argument("--job", dest="job", nargs="+", required=True)   # the stream's job_<recording>.json files (all segments and shanks)
 cli.add_argument("--params", dest="params", required=True)   # this step's parameters, params.json written by the module
+cli.add_argument("--acquisition-name", dest="acquisition_name", default=None)   # the session's acquisition name in log-schema records (passed by the pipeline)
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli_args = cli.parse_args()
 
@@ -130,9 +131,9 @@ def compute_lfp(recording, recording_lfp, probe_name, temporal_factor, spatial_f
 
 
 def run() -> None:
-    logging.basicConfig(level="INFO", stream=sys.stdout, format="%(message)s")
     with open(cli_args.params, "r") as f:
         full_params = json.load(f)
+    utils.setup_logging(full_params.get("logging"), "NWB Packaging LFP", cli_args.acquisition_name)
     nwb_ecephys_params = full_params["nwb_ecephys"]
     si.set_global_job_kwargs(**{**full_params.get("global_job_kwargs", {}), "n_jobs": cli_args.n_jobs})
     stub, stub_seconds = nwb_ecephys_params.get("stub", False), float(nwb_ecephys_params.get("stub_seconds", 10))
@@ -154,7 +155,7 @@ def run() -> None:
         logging.info(f"LFP of {name} ({len(stream_job_dicts)} job(s))")
         recordings, recordings_lfp = [], []
         for job_dict in stream_job_dicts:
-            recording = exit_codes.retry_transient(si.load, job_dict["recording_dict"], base_folder=Path("."))
+            recording = utils.retry_transient(si.load, job_dict["recording_dict"], base_folder=Path("."))
             skip_times = job_dict.get("skip_times", False)
             if skip_times:
                 recording.reset_times()
@@ -162,7 +163,7 @@ def run() -> None:
                 recording = spre.unsigned_to_signed(recording)
             recordings.append(recording)
             if "recording_lfp_dict" in job_dict:
-                recording_lfp = exit_codes.retry_transient(si.load, job_dict["recording_lfp_dict"], base_folder=Path("."))
+                recording_lfp = utils.retry_transient(si.load, job_dict["recording_lfp_dict"], base_folder=Path("."))
                 if skip_times:
                     recording_lfp.reset_times()
                 if recording_lfp.get_dtype().kind == "u":
@@ -208,5 +209,5 @@ def run() -> None:
 
 
 if __name__ == "__main__":
-    # the failure becomes the exit code that tells Nextflow whether to retry (bin/exit_codes.py, conf/base.config)
-    exit_codes.run(run)
+    # the failure becomes the exit code that tells Nextflow whether to retry (bin/utils.py, conf/base.config)
+    utils.run(run)

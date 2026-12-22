@@ -2,7 +2,7 @@
 # quality_control step of the AIND ephys pipeline
 # MIT License, Copyright (c) 2023 Allen Institute for Neural Dynamics (see LICENSE at the repository root)
 # Inputs are passed as arguments (staged by Nextflow in the task directory); outputs are written there.
-import exit_codes
+import utils
 import argparse
 """ Quality control for ecephys pipeline """
 
@@ -47,6 +47,7 @@ cli.add_argument("--unit-labels", dest="unit_labels", nargs="*", default=[])
 cli.add_argument("--visualization", dest="visualization", nargs="*", default=[])
 cli.add_argument("--data-process", dest="data_process", nargs="*", default=[])
 cli.add_argument("--params", dest="params", required=True)   # this step's parameters (params.json written by the module)
+cli.add_argument("--acquisition-name", dest="acquisition_name", default=None)   # the session's acquisition name in log-schema records (passed by the pipeline)
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli_args = cli.parse_args()
 
@@ -66,9 +67,8 @@ def run() -> None:
     MIN_DURATION_ALLOW_FAILED = float(qc_params.get("min_duration_allow_failed", 0))
 
     # setup logging before any other logging call
-    logging.basicConfig(level="INFO", stream=sys.stdout, format="%(message)s")
+    utils.setup_logging(full_params.get("logging"), "Quality Control", cli_args.acquisition_name)
 
-    logging.info("Begin processing...", extra={"event_type": "stage_start"})
 
     # session folder staged with the inputs (e.g. ecephys_session)
     ecephys_folders = [
@@ -175,7 +175,7 @@ def run() -> None:
     for job_dict in job_dicts:
         all_metrics = []
         recording_name = job_dict["recording_name"]
-        recording = exit_codes.retry_transient(si.load, job_dict["recording_dict"], base_folder=data_folder)
+        recording = utils.retry_transient(si.load, job_dict["recording_dict"], base_folder=data_folder)
         skip_times = job_dict.get("skip_times", False)
         if skip_times:
             logging.info(f"Resetting times for {recording_name}")
@@ -188,7 +188,7 @@ def run() -> None:
             recording = spre.unsigned_to_signed(recording)
         recording_lfp_dict = job_dict.get("recording_lfp_dict")
         if recording_lfp_dict is not None:
-            recording_lfp = exit_codes.retry_transient(si.load, recording_lfp_dict, base_folder=data_folder)
+            recording_lfp = utils.retry_transient(si.load, recording_lfp_dict, base_folder=data_folder)
             if skip_times:
                 recording_lfp.reset_times()
             if recording_lfp.get_dtype().kind == "u":
@@ -218,9 +218,9 @@ def run() -> None:
             postprocessed_folder_zarr = analyzers.get(f"postprocessed_{recording_name}.zarr")
             if postprocessed_folder_zarr is not None:
                 try:
-                    sorting_analyzer = exit_codes.retry_transient(si.load, postprocessed_folder_zarr, load_extensions=False)
+                    sorting_analyzer = utils.retry_transient(si.load, postprocessed_folder_zarr, load_extensions=False)
                 except Exception as e:
-                    exit_codes.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
+                    utils.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
                     # a job skipped in preprocessing or sorting has a placeholder instead of an analyzer
                     logging.info(f"\tNo sorting analyzer for {recording_name} (skipped). Only raw evaluations")
             if recording_preprocessed is not None and sorting_analyzer is not None:
@@ -334,9 +334,8 @@ def run() -> None:
     elapsed_time_qc_all = np.round(t_qc_end_all - t_qc_start_all, 2)
 
     logging.info(f"EPHYS QC time: {elapsed_time_qc_all}s")
-    logging.info("Pipeline stage completed", extra={"event_type": "stage_complete"})
 
 
 if __name__ == "__main__":
-    # the failure becomes the exit code that tells Nextflow whether to retry (bin/exit_codes.py, conf/base.config)
-    exit_codes.run(run)
+    # the failure becomes the exit code that tells Nextflow whether to retry (bin/utils.py, conf/base.config)
+    utils.run(run)

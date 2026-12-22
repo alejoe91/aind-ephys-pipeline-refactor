@@ -2,7 +2,7 @@
 # preprocessing step of the AIND ephys pipeline
 # MIT License, Copyright (c) 2023 Allen Institute for Neural Dynamics (see LICENSE at the repository root)
 # Inputs are passed as arguments (staged by Nextflow in the task directory); outputs are written there.
-import exit_codes
+import utils
 import argparse
 import warnings
 
@@ -41,6 +41,7 @@ cli.add_argument("--session", dest="session", required=True)
 # the job to preprocess: one recording segment / shank of a sample sheet row (job_<recording>.json, bin/job_dispatch.py)
 cli.add_argument("--job", dest="job", required=True)
 cli.add_argument("--params", dest="params", required=True)   # this step's parameters (params.json written by the module)
+cli.add_argument("--acquisition-name", dest="acquisition_name", default=None)   # the session's acquisition name in log-schema records (passed by the pipeline)
 cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
 cli.add_argument("--pipeline-url", dest="pipeline_url", required=True)   # recorded as the code URL in the processing metadata
 cli.add_argument("--pipeline-version", dest="pipeline_version", required=True)   # recorded as the code version
@@ -105,9 +106,8 @@ def run() -> None:
         ecephys_session_folder = ecephys_session_folders[0]
 
     # setup logging before any other logging call
-    logging.basicConfig(level="INFO", stream=sys.stdout, format="%(message)s")
+    utils.setup_logging(full_params.get("logging"), "Preprocessing", cli_args.acquisition_name)
 
-    logging.info("Begin processing...", extra={"event_type": "stage_start"})
     logging.info(f"Running preprocessing with the following parameters:")
     if CUSTOM_PREPROCESSING_PIPELINE is None:
         logging.info(f"\tDENOISING_STRATEGY: {DENOISING_STRATEGY}")
@@ -176,9 +176,9 @@ def run() -> None:
             debug = job_config.get("debug", False)
 
             try:
-                recording = exit_codes.retry_transient(si.load, recording_dict, base_folder=data_folder)
+                recording = utils.retry_transient(si.load, recording_dict, base_folder=data_folder)
             except Exception as e:
-                exit_codes.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
+                utils.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
                 raise RuntimeError(
                     f"Could not find load recording {recording_name} from dict. "
                     f"Make sure mapping is correct!"
@@ -299,7 +299,7 @@ def run() -> None:
                         recording_processed = spre.apply_preprocessing_pipeline(recording, preprocessing_pipeline)
                         break
                     except Exception as e:
-                        exit_codes.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
+                        utils.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
                         pipeline_keys = list(preprocessing_pipeline.keys())
                         logging.info(
                             f"\tApplication of preprocessing pipeline failed with error:{e}.\n"
@@ -424,7 +424,7 @@ def run() -> None:
                                 raise_error=False
                             )
                         except Exception as e:
-                            exit_codes.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
+                            utils.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
                             logging.info(f"\tFailed to compute motion: {e}")
                             motion = None
 
@@ -565,9 +565,8 @@ def run() -> None:
         elapsed_time_preprocessing_all = np.round(t_preprocessing_end_all - t_preprocessing_start_all, 2)
 
         logging.info(f"PREPROCESSING time: {elapsed_time_preprocessing_all}s")
-        logging.info(logging.info("Pipeline stage completed", extra={"event_type": "stage_complete"}))
 
 
 if __name__ == "__main__":
-    # the failure becomes the exit code that tells Nextflow whether to retry (bin/exit_codes.py, conf/base.config)
-    exit_codes.run(run)
+    # the failure becomes the exit code that tells Nextflow whether to retry (bin/utils.py, conf/base.config)
+    utils.run(run)

@@ -23,6 +23,7 @@ nextflow_process {
                     file("${baseDir}/tests/data/ephys_qccollector_quality_control_test_recording.json", checkIfExists: true),
                     file("${baseDir}/tests/data/ephys_qccollector_quality_control_test_recording", checkIfExists: true)
                 ]
+                input[1] = '{"global_job_kwargs": {}, "logging": {}}'
                 """
             }
         }

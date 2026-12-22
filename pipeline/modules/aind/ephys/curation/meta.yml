@@ -1,0 +1,117 @@
+name: "ephys_curation"
+description: "\"QC thresholds and UnitRefine/Bombcell unit classification (aind-ephys-curation)\""
+keywords:
+  - ephys
+  - electrophysiology
+  - curation
+tools:
+  - "spikeinterface":
+      description: "\"A unified framework for spike sorting\""
+      homepage: "https://github.com/SpikeInterface/spikeinterface"
+      documentation: "https://spikeinterface.readthedocs.io"
+      tool_dev_url: "https://github.com/SpikeInterface/spikeinterface"
+      doi: "10.7554/eLife.61834"
+      licence:
+        - "MIT"
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing the job's information, e.g. `[ id:'<recording name>' ]`
+    - postprocessed:
+        type: string
+        description: |
+          The location of the sorting analyzer (path or s3:// URI), opened in place: the unit labels
+          are written into it
+  - step_params:
+      type: string
+      description: |
+        JSON text of the step's parameters (`global_job_kwargs` and `curation`), written to params.json in the task
+output:
+  curated:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing the job's information, e.g. `[ id:'<recording name>' ]`
+      - unit_labels_*.csv:
+          type: file
+          description: The unit labels (QC, UnitRefine, Bombcell, decoder)
+          pattern: "unit_labels_*.csv"
+      - curation_*.json:
+          type: file
+          description: The curation summary
+          pattern: "curation_*.json"
+      - curated_*:
+          type: directory
+          description: The curated sorting, with the labels as unit properties and curation.json
+          pattern: "curated_*"
+  analyzer:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing the job's information, e.g. `[ id:'<recording name>' ]`
+      - postprocessed:
+          type: string
+          description: The location of the sorting analyzer, now holding the unit labels
+  merges:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing the job's information, e.g. `[ id:'<recording name>' ]`
+      - unit_merges_*.json:
+          type: file
+          description: The SLAy merge suggestions
+          pattern: "unit_merges_*.json"
+  mock:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing the job's information, e.g. `[ id:'<recording name>' ]`
+      - "{qc_*.npy,unit_classifier_*.csv}":
+          type: file
+          description: Placeholder QC and classifier results, written when the sort failed
+          pattern: "{qc_*.npy,unit_classifier_*.csv}"
+  data_process:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing the job's information, e.g. `[ id:'<recording name>' ]`
+      - data_process_curation_*.json:
+          type: file
+          description: The AIND data process record of the step
+          pattern: "data_process_curation_*.json"
+  versions_spikeinterface:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - spikeinterface:
+          type: string
+          description: The name of the tool
+      - python -c "from importlib.metadata import version; print(version('spikeinterface'))":
+          type: eval
+          description: The expression to obtain the version of the tool
+topics:
+  data_process:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing the job's information, e.g. `[ id:'<recording name>' ]`
+      - data_process_curation_*.json:
+          type: file
+          description: The AIND data process record of the step, gathered by EPHYS_METADATA
+          pattern: "data_process_curation_*.json"
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - spikeinterface:
+          type: string
+          description: The name of the tool
+      - python -c "from importlib.metadata import version; print(version('spikeinterface'))":
+          type: eval
+          description: The expression to obtain the version of the tool
+authors:
+  - "@alejoe91"
+maintainers:
+  - "@alejoe91"

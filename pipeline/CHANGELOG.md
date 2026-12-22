@@ -7,6 +7,23 @@ All notable changes to the pipeline are documented in this file. The format is b
 Alignment with the 1.5.3 pipeline: one sample sheet row per session, the job dispatch step is back, and the step code
 is rebased on the 1.5.3 step pins.
 
+### Modules from aind-ephys-modules
+
+- The step modules and the `SPIKESORT` subworkflow are installed from
+  [aind-ephys-modules](https://github.com/AllenNeuralDynamics/aind-ephys-modules) with nf-core tools
+  (`pipeline/modules/aind/`, `pipeline/subworkflows/aind/`, pinned in `pipeline/modules.json`) instead of
+  `modules/local` and `subworkflows/local/spikesort`. Only `EPHYS_PROVENANCE` stays local.
+- `EPHYS_JOB_DISPATCH` is renamed `EPHYS_JOBDISPATCH` (nf-core's process naming): update `withName` selectors in
+  custom configs.
+- Each module pins its own container image; the `CONTAINERS` section of `nextflow.config` is gone. The images are
+  built from `environment/` in aind-ephys-pipeline; their Dockerfiles and package locks (`modules/local/<tool>/`) are
+  removed. Each module's `environment.yml` lists the packages its image adds to its base image.
+- The step scripts are the modules' scripts: `pipeline/bin/` is a copy of them, written by `tests/sync_module_bin.py`
+  (module binaries aren't staged on AWS Batch with an S3 work directory, i.e. Code Ocean).
+- The modules emit their package versions in the `versions` topic and accept `ext.args` and `ext.when`.
+- Pre-commit hooks update the modules (`nf-core modules update --all`, `nf-core subworkflows update --all`) and
+  `pipeline/bin/` on every commit; CI (`.github/workflows/modules.yml`) fails when they are behind aind-ephys-modules.
+
 ### Parameters: the 1.5 layout is back
 
 The flat, prefixed parameters (`kilosort4_batch_size`, `preprocessing_filter_type`, ...) mentioned below are replaced

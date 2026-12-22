@@ -1,0 +1,84 @@
+name: "ephys_jobdispatch"
+description: "\"One session (a sample sheet row): find its AP streams (and their LFP), slice them to the row's interval and split them into one job per recording segment and shank (job_<recording>.json; aind-ephys-job-dispatch). The workflow preprocesses each job in its own task.\""
+keywords:
+  - ephys
+  - electrophysiology
+  - jobdispatch
+tools:
+  - "spikeinterface":
+      description: "\"A unified framework for spike sorting\""
+      homepage: "https://github.com/SpikeInterface/spikeinterface"
+      documentation: "https://spikeinterface.readthedocs.io"
+      tool_dev_url: "https://github.com/SpikeInterface/spikeinterface"
+      doi: "10.7554/eLife.61834"
+      licence:
+        - "MIT"
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing the sample sheet row's information, e.g. `[ id:'<row id>' ]`
+    - input_type:
+        type: string
+        description: "The session's input type: aind, spikeglx, openephys, nwb or spikeinterface"
+    - remote_path:
+        type: string
+        description: The s3:// session read in place (AIND input on S3); null otherwise
+    - skip_streams:
+        type: string
+        description: "';'-separated substrings: the streams whose name contains one of them are not processed"
+    - start:
+        type: string
+        description: "Start of the interval to process, in seconds (empty: from the start)"
+    - end:
+        type: string
+        description: "End of the interval to process, in seconds (empty: to the end)"
+    - session:
+        type: file
+        description: |
+          The session's metadata files (data_description.json, subject.json, ...), staged as ecephys_session/;
+          empty for input without metadata files
+        pattern: "*.json"
+    - data:
+        type: directory
+        description: The raw session, staged as ecephys_data/; empty when the session is read in place by its s3:// URI
+  - step_params:
+      type: string
+      description: |
+        JSON text of the step's parameters (`global_job_kwargs` and `job_dispatch`), written to params.json in the task
+output:
+  jobs:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing the sample sheet row's information, e.g. `[ id:'<row id>' ]`
+      - job_*.json:
+          type: file
+          description: One job description per recording segment and shank, named after its recording
+          pattern: "job_*.json"
+  versions_spikeinterface:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - spikeinterface:
+          type: string
+          description: The name of the tool
+      - python -c "from importlib.metadata import version; print(version('spikeinterface'))":
+          type: eval
+          description: The expression to obtain the version of the tool
+topics:
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - spikeinterface:
+          type: string
+          description: The name of the tool
+      - python -c "from importlib.metadata import version; print(version('spikeinterface'))":
+          type: eval
+          description: The expression to obtain the version of the tool
+authors:
+  - "@alejoe91"
+maintainers:
+  - "@alejoe91"

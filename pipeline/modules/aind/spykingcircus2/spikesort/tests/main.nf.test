@@ -1,0 +1,41 @@
+nextflow_process {
+
+    name "Test Process SPYKINGCIRCUS2_SPIKESORT"
+    script "../main.nf"
+    process "SPYKINGCIRCUS2_SPIKESORT"
+
+    tag "modules"
+    tag "modules_aind"
+    tag "spykingcircus2"
+    tag "spykingcircus2/spikesort"
+
+    // shortcut: a stub test only (placeholder inputs, tests/data); add a test on a real session (e.g. the NWB test
+    // file of aind-ephys-pipeline) once the test data has a home
+    test("preprocessed job - stub") {
+
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id:'test_recording' ],
+                    file("${baseDir}/tests/data/spikesort_preprocessed_test_recording.json", checkIfExists: true),
+                    [],
+                    []
+                ]
+                input[1] = '{"global_job_kwargs": {}, "preprocessing": {"motion_correction": {}}, "spikesorting": {"sorter": "spykingcircus2", "spykingcircus2": {}}}'
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            assertAll(
+                { assert snapshot(process.out).match() }
+            )
+        }
+
+    }
+
+}

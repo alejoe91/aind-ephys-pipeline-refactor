@@ -1,0 +1,134 @@
+name: "kilosort4_spikesort"
+description: "Spike sorting with Kilosort 4 (aind-ephys-spikesort-kilosort4)"
+keywords:
+  - ephys
+  - electrophysiology
+  - spikesort
+tools:
+  - "spikeinterface":
+      description: "A unified framework for spike sorting"
+      homepage: "https://github.com/SpikeInterface/spikeinterface"
+      documentation: "https://spikeinterface.readthedocs.io"
+      tool_dev_url: "https://github.com/SpikeInterface/spikeinterface"
+      doi: "10.7554/eLife.61834"
+      licence:
+        - "MIT"
+      identifier: ""
+  - "kilosort":
+      description: "Kilosort4 spike sorter"
+      homepage: "https://github.com/MouseLand/Kilosort"
+      documentation: "https://kilosort.readthedocs.io"
+      tool_dev_url: "https://github.com/MouseLand/Kilosort"
+      doi: "10.1038/s41592-024-02232-7"
+      licence:
+        - "GPL-3.0"
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing the job's information, e.g. `[ id:'<recording name>' ]`
+    - preprocessed:
+        type: file
+        description: The preprocessed recording written by EPHYS_PREPROCESSING (folder and JSON description)
+        pattern: "preprocessed_*"
+    - binary:
+        type: file
+        description: |
+          The description of the preprocessed recording saved to binary, loaded instead of the lazy recording when
+          given; empty when preprocessing did not save one
+        pattern: "binary_*.json"
+    - motion:
+        type: directory
+        description: The motion estimated by preprocessing; staged, not read by this sorter
+        pattern: "motion_*"
+  - step_params:
+      type: string
+      description: |
+        JSON text of the step's parameters (`global_job_kwargs`, `preprocessing`, `spikesorting.sorter` and
+        `spikesorting.kilosort4`), written to params.json in the task
+output:
+  sorted:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing the job's information, e.g. `[ id:'<recording name>' ]`
+      - spikesorted_*:
+          type: directory
+          description: The Kilosort4 sorting of the job (holds only error.txt when the job could not be sorted)
+          pattern: "spikesorted_*"
+      - spikesortedmotion_*:
+          type: directory
+          description: The sorter's own motion estimate, when the sorter corrects motion itself
+          pattern: "spikesortedmotion_*"
+      - data_process_spikesorting_*.json:
+          type: file
+          description: The AIND data process record of the step
+          pattern: "data_process_spikesorting_*.json"
+      - if ls spikesorted_*/error.txt > /dev/null 2>&1; then echo skipped; else echo ok; fi:
+          type: eval
+          description: |
+            The job's status: `skipped` when the job could not be sorted (its sorted folder then holds only
+            error.txt), otherwise `ok`
+  data_process:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing the job's information, e.g. `[ id:'<recording name>' ]`
+      - data_process_spikesorting_*.json:
+          type: file
+          description: The AIND data process record of the step (also on the `data_process` topic)
+          pattern: "data_process_spikesorting_*.json"
+  versions_spikeinterface:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - spikeinterface:
+          type: string
+          description: The name of the tool
+      - python -c "from importlib.metadata import version; print(version('spikeinterface'))":
+          type: eval
+          description: The expression to obtain the version of the tool
+  versions_kilosort:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - kilosort:
+          type: string
+          description: The name of the tool
+      - python -c "from importlib.metadata import version; print(version('kilosort'))":
+          type: eval
+          description: The expression to obtain the version of the tool
+topics:
+  data_process:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing the job's information, e.g. `[ id:'<recording name>' ]`
+      - data_process_spikesorting_*.json:
+          type: file
+          description: The AIND data process record of the step, gathered by EPHYS_METADATA
+          pattern: "data_process_spikesorting_*.json"
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - spikeinterface:
+          type: string
+          description: The name of the tool
+      - python -c "from importlib.metadata import version; print(version('spikeinterface'))":
+          type: eval
+          description: The expression to obtain the version of the tool
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - kilosort:
+          type: string
+          description: The name of the tool
+      - python -c "from importlib.metadata import version; print(version('kilosort'))":
+          type: eval
+          description: The expression to obtain the version of the tool
+authors:
+  - "@alejoe91"
+maintainers:
+  - "@alejoe91"

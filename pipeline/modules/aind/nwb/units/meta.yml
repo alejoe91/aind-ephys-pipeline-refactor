@@ -1,0 +1,94 @@
+name: "nwb_units"
+description: "Add the sorted units to the NWB files (aind-units-nwb), from each job's analyzer (read in place) and curation labels"
+keywords:
+  - ephys
+  - electrophysiology
+  - units
+tools:
+  - "pynwb":
+      description: "Python API for the Neurodata Without Borders format"
+      homepage: "https://github.com/NeurodataWithoutBorders/pynwb"
+      documentation: "https://pynwb.readthedocs.io"
+      tool_dev_url: "https://github.com/NeurodataWithoutBorders/pynwb"
+      doi: "10.7554/eLife.78362"
+      licence:
+        - "BSD-3-Clause"
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing the sample sheet row's information, e.g. `[ id:'<row id>' ]`
+    - session:
+        type: file
+        description: |
+          The session's metadata files (data_description.json, subject.json, ...), staged as ecephys_session/;
+          empty for input without metadata files
+        pattern: "*.json"
+    - data:
+        type: directory
+        description: |
+          The raw session, staged as ecephys_data/; empty when the session is read in place by its s3:// URI
+    - jobs:
+        type: file
+        description: The job descriptions written by EPHYS_JOBDISPATCH (job_<recording>.json), one per job
+        pattern: "job_*.json"
+    - postprocessed:
+        type: string
+        description: The locations of the row's sorted jobs' analyzers (read in place, not staged); empty for none
+    - unit_labels:
+        type: file
+        description: Every job's unit labels, from EPHYS_CURATION
+        pattern: "unit_labels_*.csv"
+    - nwb:
+        type: file
+        description: The row's NWB files from NWB_ECEPHYS, staged as nwb_ecephys/
+        pattern: "*.nwb"
+  - step_params:
+      type: string
+      description: |
+        JSON text of the step's parameters (`global_job_kwargs` and `nwb_units`), written to params.json in the task
+output:
+  nwb:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing the sample sheet row's information, e.g. `[ id:'<row id>' ]`
+      - "*.nwb":
+          type: file
+          description: The row's NWB files with the units table added (unchanged copies when no job was sorted)
+          pattern: "*.nwb"
+  error:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing the sample sheet row's information, e.g. `[ id:'<row id>' ]`
+      - error.txt:
+          type: file
+          description: Written when no analyzer was found, so no units were added
+          pattern: "error.txt"
+  versions_pynwb:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - pynwb:
+          type: string
+          description: The name of the tool
+      - python -c "from importlib.metadata import version; print(version('pynwb'))":
+          type: eval
+          description: The expression to obtain the version of the tool
+topics:
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - pynwb:
+          type: string
+          description: The name of the tool
+      - python -c "from importlib.metadata import version; print(version('pynwb'))":
+          type: eval
+          description: The expression to obtain the version of the tool
+authors:
+  - "@alejoe91"
+maintainers:
+  - "@alejoe91"

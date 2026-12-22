@@ -7,5 +7,6 @@ The aind-ephys-pipeline documentation is split into the following pages:
 - [Output](output.md)
   - An overview of the different results produced by the pipeline and how to interpret them.
 
-The release history is in [CHANGELOG.md](../CHANGELOG.md), and the container images and their Dockerfiles are
-described in [pipeline/modules/local/README.md](../pipeline/modules/local/README.md).
+The release history is in [CHANGELOG.md](../CHANGELOG.md). The step modules and their container images come from
+[aind-ephys-modules](https://github.com/AllenNeuralDynamics/aind-ephys-modules) (see
+[usage.md](usage.md#modules-and-container-images)).

@@ -1,0 +1,68 @@
+name: "nwb_lfp"
+description: "The LFP of one stream (aind-ecephys-nwb), in parallel with the other streams: per recording segment, the stream's shanks recombined, filtered/resampled (or the LFP stream), re-referenced, subsampled and saved as a Zarr"
+keywords:
+  - ephys
+  - electrophysiology
+  - lfp
+tools:
+  - "pynwb":
+      description: "Python API for the Neurodata Without Borders format"
+      homepage: "https://github.com/NeurodataWithoutBorders/pynwb"
+      documentation: "https://pynwb.readthedocs.io"
+      tool_dev_url: "https://github.com/NeurodataWithoutBorders/pynwb"
+      doi: "10.7554/eLife.78362"
+      licence:
+        - "BSD-3-Clause"
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing the stream's information, e.g. `[ id:'<stream name>' ]`
+    - jobs:
+        type: file
+        description: The job descriptions written by EPHYS_JOBDISPATCH (job_<recording>.json), one per segment and shank of the stream
+        pattern: "job_*.json"
+    - data:
+        type: directory
+        description: |
+          The raw session, staged as ecephys_data/; empty when the session is read in place by its s3:// URI
+  - step_params:
+      type: string
+      description: |
+        JSON text of the step's parameters (`global_job_kwargs` and `nwb_ecephys`), written to params.json in the task
+output:
+  lfp:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing the stream's information, e.g. `[ id:'<stream name>' ]`
+      - lfp_*.zarr:
+          type: directory
+          description: The stream's LFP (filtered and downsampled), saved as Zarr, one per recording
+          pattern: "lfp_*.zarr"
+  versions_pynwb:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - pynwb:
+          type: string
+          description: The name of the tool
+      - python -c "from importlib.metadata import version; print(version('pynwb'))":
+          type: eval
+          description: The expression to obtain the version of the tool
+topics:
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - pynwb:
+          type: string
+          description: The name of the tool
+      - python -c "from importlib.metadata import version; print(version('pynwb'))":
+          type: eval
+          description: The expression to obtain the version of the tool
+authors:
+  - "@alejoe91"
+maintainers:
+  - "@alejoe91"

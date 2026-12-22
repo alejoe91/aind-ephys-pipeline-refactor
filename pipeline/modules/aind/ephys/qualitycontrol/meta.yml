@@ -1,0 +1,115 @@
+name: "ephys_qualitycontrol"
+description: "\"Quality control per job (aind-ephys-processing-qc)\""
+keywords:
+  - ephys
+  - electrophysiology
+  - qualitycontrol
+tools:
+  - "spikeinterface":
+      description: "\"A unified framework for spike sorting\""
+      homepage: "https://github.com/SpikeInterface/spikeinterface"
+      documentation: "https://spikeinterface.readthedocs.io"
+      tool_dev_url: "https://github.com/SpikeInterface/spikeinterface"
+      doi: "10.7554/eLife.61834"
+      licence:
+        - "MIT"
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing the job's information, e.g. `[ id:'<recording name>' ]`
+    - job:
+        type: file
+        description: The job description written by EPHYS_JOBDISPATCH
+        pattern: "job_*.json"
+    - preprocessed:
+        type: file
+        description: The preprocessed recording; may be empty
+        pattern: "preprocessed_*"
+    - motion:
+        type: directory
+        description: The motion estimated by preprocessing; may be empty
+        pattern: "motion_*"
+    - postprocessed:
+        type: string
+        description: |
+          The location of the sorting analyzer (path or s3:// URI), read in place; empty when the
+          job has none
+    - spikesorted_motion:
+        type: directory
+        description: The motion estimated by the sorter (Kilosort4); may be empty
+        pattern: "spikesortedmotion_*"
+    - curation:
+        type: file
+        description: The curation summary written by EPHYS_CURATION; may be empty
+        pattern: "curation_*.json"
+    - unit_labels:
+        type: file
+        description: The unit labels written by EPHYS_CURATION; may be empty
+        pattern: "unit_labels_*.csv"
+    - visualization:
+        type: file
+        description: The links to the job's figures written by EPHYS_VISUALIZATION; may be empty
+        pattern: "visualization_*.json"
+    - data_process:
+        type: file
+        description: The data process records of the job's steps; may be empty
+        pattern: "data_process_*.json"
+    - session:
+        type: file
+        description: |
+          The session's metadata files (data_description.json, subject.json, ...), staged as ecephys_session/;
+          empty for input without metadata files
+        pattern: "*.json"
+    - data:
+        type: directory
+        description: The raw session, staged as ecephys_data/; empty when the session is read in place by its s3:// URI
+  - step_params:
+      type: string
+      description: |
+        JSON text of the step's parameters (`global_job_kwargs` and `quality_control`), written to params.json in the task
+output:
+  json:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing the job's information, e.g. `[ id:'<recording name>' ]`
+      - quality_control_*.json:
+          type: file
+          description: The job's AIND QualityControl metrics
+          pattern: "quality_control_*.json"
+  figures:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing the job's information, e.g. `[ id:'<recording name>' ]`
+      - quality_control_*:
+          type: directory
+          description: The figures referenced by the QC metrics
+          pattern: "quality_control_*"
+  versions_spikeinterface:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - spikeinterface:
+          type: string
+          description: The name of the tool
+      - python -c "from importlib.metadata import version; print(version('spikeinterface'))":
+          type: eval
+          description: The expression to obtain the version of the tool
+topics:
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - spikeinterface:
+          type: string
+          description: The name of the tool
+      - python -c "from importlib.metadata import version; print(version('spikeinterface'))":
+          type: eval
+          description: The expression to obtain the version of the tool
+authors:
+  - "@alejoe91"
+maintainers:
+  - "@alejoe91"

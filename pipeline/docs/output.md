@@ -15,7 +15,7 @@ The pipeline is built using [Nextflow](https://www.nextflow.io/) and processes d
 steps marked *per job* run once for each job: job dispatch splits each stream of the session into one job per shank
 (channel group) and, with `job_dispatch_split_segments`, recording segment.
 
-- [Job dispatch](#job-dispatch) (`EPHYS_JOB_DISPATCH`, once per session, i.e. sample sheet row)
+- [Job dispatch](#job-dispatch) (`EPHYS_JOBDISPATCH`, once per session, i.e. sample sheet row)
 - [Preprocessing](#preprocessing) (`EPHYS_PREPROCESSING`, per job)
 - [Spike sorting](#spike-sorting) (`KILOSORT25_SPIKESORT`, `KILOSORT4_SPIKESORT`, `SPYKINGCIRCUS2_SPIKESORT`,
   `LUPIN_SPIKESORT` or `DARTSORT_SPIKESORT`, per job)
@@ -30,7 +30,7 @@ steps marked *per job* run once for each job: job dispatch splits each stream of
 
 ### Job dispatch
 
-`EPHYS_JOB_DISPATCH` (a port of [aind-ephys-job-dispatch](https://github.com/AllenNeuralDynamics/aind-ephys-job-dispatch))
+`EPHYS_JOBDISPATCH` (a port of [aind-ephys-job-dispatch](https://github.com/AllenNeuralDynamics/aind-ephys-job-dispatch))
 finds the session's AP streams and their LFP streams (see [usage.md](usage.md#input)), leaving out the
 `skip_streams` matches, applies the `job_dispatch_timestamps_strategy` and `job_dispatch_min_recording_duration`,
 slices the streams to the sample sheet interval and splits them into jobs (per recording segment and shank, e.g. for

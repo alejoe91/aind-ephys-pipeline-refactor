@@ -1,0 +1,63 @@
+{
+    "job - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        "quality_control_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            
+                        ]
+                    ]
+                ],
+                "2": [
+                    [
+                        "EPHYS_QUALITYCONTROL",
+                        "spikeinterface",
+                        "0.105.5"
+                    ]
+                ],
+                "figures": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            
+                        ]
+                    ]
+                ],
+                "json": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        "quality_control_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "versions_spikeinterface": [
+                    [
+                        "EPHYS_QUALITYCONTROL",
+                        "spikeinterface",
+                        "0.105.5"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-21T16:09:50.592455434",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.4"
+        }
+    }
+}

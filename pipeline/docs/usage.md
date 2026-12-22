@@ -64,7 +64,7 @@ ecephys_session,aind,s3://<bucket>/ecephys_<subject>_<date>_<time>,ProbeB;ProbeC
 | `nwb` | the `.nwb` file (HDF5) | the electrical series path with `/` replaced by `-`, e.g. `acquisition-ElectricalSeriesAP` | staged |
 | `spikeinterface` | a recording saved by SpikeInterface (`save()` folder, `.json` or `.pkl`), loaded with `si.load`; a folder that does not load is searched for such recordings one level down, each one a block | `stream0` | staged |
 
-- **Job dispatch finds the streams.** `EPHYS_JOB_DISPATCH` (a port of
+- **Job dispatch finds the streams.** `EPHYS_JOBDISPATCH` (a port of
   [aind-ephys-job-dispatch](https://github.com/AllenNeuralDynamics/aind-ephys-job-dispatch)) lists the session's
   streams and keeps the AP streams that have probe information. It leaves out NI-DAQ, LFP and sync streams (AIND:
   `NI-DAQ`, `LFP`, `Rhythm`; SpikeGLX: `nidq`, `lf`, `SYNC`, `obx`; Open Ephys: `NI-DAQ`, `LFP`, `SYNC`, `ADC`; NWB:
@@ -165,10 +165,10 @@ expected.
 
 ### Reproducibility
 
-The pipeline version is `manifest.version` in `nextflow.config`. The container images are tagged with that
-version, so a given pipeline version always runs the same images and the same step code. The image of
-every process is set in one place, the `CONTAINERS` section of `nextflow.config` (one `withName` selector per
-image); edit it there to use another registry, image or tag.
+The pipeline version is `manifest.version` in `nextflow.config`. Each module pins its container image (`container`
+in its `main.nf`) and `pipeline/modules.json` pins each module to a commit of aind-ephys-modules, so a given pipeline
+commit always runs the same images and the same step code. To use another registry, image or tag, set `container`
+with a `withName` selector in a `-c` config.
 
 ## Profiles
 
@@ -334,7 +334,7 @@ its compute. Memory and time grow with the attempt number:
 
 | Label | CPUs | Memory (x attempt) | Time (x attempt) | GPU | Processes |
 | --- | --- | --- | --- | --- | --- |
-| `process_single` | 1 | 8 GB | 12 h | no | `EPHYS_PROVENANCE`, `EPHYS_JOB_DISPATCH`, `EPHYS_METADATA`, `EPHYS_CURATION`, `EPHYS_VISUALIZATION`, `EPHYS_QCCOLLECTOR` |
+| `process_single` | 1 | 8 GB | 12 h | no | `EPHYS_PROVENANCE`, `EPHYS_JOBDISPATCH`, `EPHYS_METADATA`, `EPHYS_CURATION`, `EPHYS_VISUALIZATION`, `EPHYS_QCCOLLECTOR` |
 | `process_single_memory` | 1 | 16 GB | 12 h | no | `NWB_UNITS` |
 | `process_low` | 4 | 32 GB | 12 h | no | `NWB_ECEPHYS` |
 | `process_medium` | 8 | 64 GB | 12 h | no | `EPHYS_QUALITYCONTROL` (its saturation check reads each job's whole raw recording) |
@@ -432,23 +432,44 @@ export FIGPACK_BUCKET="your-bucket"
 
 These variables are passed to the containers (Docker, Apptainer and Singularity `envWhitelist`).
 
-### Container images
+### Modules and container images
 
-The five images are published as `ghcr.io/allenneuraldynamics/<image>:<tag>` and built from
-`modules/local/<tool>/Dockerfile` and `environment.yml` (an exact package lock); see
-[`pipeline/modules/local/README.md`](../pipeline/modules/local/README.md).
+The step modules (`pipeline/modules/aind/<tool>/<step>/`) and the `SPIKESORT` subworkflow
+(`pipeline/subworkflows/aind/spikesort/`) are installed from
+[aind-ephys-modules](https://github.com/AllenNeuralDynamics/aind-ephys-modules) with nf-core tools, pinned to a commit
+in `pipeline/modules.json`. Don't edit them here: change them in aind-ephys-modules, then update them (from the
+repository root, so that nf-core doesn't read `pipeline/nextflow.config`):
 
-| Image | Folder | Used by |
-| --- | --- | --- |
-| `aind-ephys-pipeline-base` | `modules/local/ephys` | all `EPHYS_*` processes, `SPYKINGCIRCUS2_SPIKESORT`, `LUPIN_SPIKESORT` |
-| `aind-ephys-spikesort-kilosort25` | `modules/local/kilosort25` | `KILOSORT25_SPIKESORT` |
-| `aind-ephys-spikesort-kilosort4` | `modules/local/kilosort4` | `KILOSORT4_SPIKESORT` |
-| `aind-ephys-spikesort-dartsort` | `modules/local/dartsort` | `DARTSORT_SPIKESORT` |
-| `aind-ephys-pipeline-nwb` | `modules/local/nwb` | `NWB_LFP`, `NWB_ECEPHYS`, `NWB_UNITS` |
+```bash
+nf-core modules update --all --no-preview --dir pipeline
+nf-core subworkflows update --all --no-preview --dir pipeline
+python tests/sync_module_bin.py
+```
+
+The pre-commit hooks run these on every commit, and CI (`.github/workflows/modules.yml`) fails when the modules are
+behind the main branch of aind-ephys-modules.
+
+The step scripts live in the modules, as module binaries (`resources/usr/bin/`). Nextflow stages those only with a
+local or shared work directory, or with Wave, not on Code Ocean (AWS Batch with an S3 work directory), so
+`pipeline/bin/` holds a copy of them, written by `tests/sync_module_bin.py`: don't edit it either. Only
+`EPHYS_PROVENANCE` is a local module (`pipeline/modules/local/ephys/provenance`).
+
+The five images are published as `ghcr.io/allenneuraldynamics/<image>:<tag>` and built from `environment/` in
+[aind-ephys-pipeline](https://github.com/AllenNeuralDynamics/aind-ephys-pipeline). Each module's `environment.yml`
+lists the Python packages its image adds to its base image.
+
+| Image | Used by |
+| --- | --- |
+| `aind-ephys-pipeline-base` | all `EPHYS_*` processes, `SPYKINGCIRCUS2_SPIKESORT`, `LUPIN_SPIKESORT` |
+| `aind-ephys-spikesort-kilosort25` | `KILOSORT25_SPIKESORT` |
+| `aind-ephys-spikesort-kilosort4` | `KILOSORT4_SPIKESORT` |
+| `aind-ephys-spikesort-dartsort` | `DARTSORT_SPIKESORT` |
+| `aind-ephys-pipeline-nwb` | `NWB_LFP`, `NWB_ECEPHYS`, `NWB_UNITS` |
 
 ## Updating or customizing a step
 
-Each step runs its script from `bin/`, called by name in its module. The module declares every input,
+Each step runs its script, called by name in its module (the module's `resources/usr/bin/`, copied to `bin/`; see
+[Modules and container images](#modules-and-container-images)). The module declares every input,
 Nextflow stages it into the task directory under its own name (the session's metadata files in `ecephys_session`, a
 staged raw session in `ecephys_data`), and the module passes it to the script as an argument, e.g.
 
@@ -484,22 +505,25 @@ placeholder outputs for it.
 The workflow keeps one lane per job, extended by each step's item (joined by `meta`), so each task receives only its
 own recording's files.
 
-To support another input format, add a branch for it to `bin/job_dispatch.py` that finds its AP streams (and LFP
-streams) and reads them with SpikeInterface, add the format to `assets/schema_input.json` and to the `--input` choices
-of `bin/job_dispatch.py`, and add the packages the reader needs to the images' `environment.yml` (base and NWB
-images, which read the raw data).
+To support another input format, add a branch for it to `job_dispatch.py` (in the `ephys/jobdispatch` module of
+aind-ephys-modules) that finds its AP streams (and LFP streams) and reads them with SpikeInterface, add the format to
+its `--input` choices and to `assets/schema_input.json` here, and add the packages the reader needs to the base and
+NWB images, which read the raw data.
 
 ### Adding a spike sorter
 
 A template repository for new sorters is available at
 [aind-ephys-spikesort-template](https://github.com/AllenNeuralDynamics/aind-ephys-spikesort-template). To add one:
 
-1. Create a repository from the template and copy its `run_capsule.py` to `bin/spikesort_newsorter.py`, with its
-   inputs as arguments and its parameters read from `--params` like the other sorter scripts (see above).
+1. Create a repository from the template. Its `run_capsule.py` becomes the module script
+   `spikesort_newsorter.py`, with its inputs as arguments and its parameters read from `--params` like the other
+   sorter scripts (see above).
 2. If the sorter needs packages that are not in an existing image, build and publish an image for it.
-3. Add a module `modules/local/newsorter/spikesort/main.nf`, using an existing sorter module as a template
-   (`process_gpu` label if it needs a GPU, otherwise the CPU label of its size, e.g. `process_high`).
-4. Add a branch for it to the `SPIKESORT` subworkflow (`subworkflows/local/spikesort/main.nf`).
+3. In aind-ephys-modules, add a module `modules/aind/newsorter/spikesort/` (the script in `resources/usr/bin/`), using
+   an existing sorter module as a template (`process_gpu` label if it needs a GPU, otherwise the CPU label of its
+   size, e.g. `process_high`), and a branch for it to the `spikesort` subworkflow.
+4. Here, update the `SPIKESORT` subworkflow (`nf-core subworkflows update --all --dir pipeline`, which installs the
+   new module) and copy the script to `bin/` (`python tests/sync_module_bin.py`).
 5. Register it: add `newsorter` to the allowed values of `spikesorting.sorter` in `nextflow_schema.json`, describe
    its section `spikesorting.newsorter` there, add its defaults to `assets/default_params.json` and regenerate the App
    Panel. Its label sets its CPUs and memory

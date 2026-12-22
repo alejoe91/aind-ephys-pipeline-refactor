@@ -1,0 +1,87 @@
+{
+    "job - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            
+                        ]
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            "data_process_postprocessing_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ]
+                ],
+                "2": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            
+                        ]
+                    ]
+                ],
+                "3": [
+                    [
+                        "EPHYS_POSTPROCESSING",
+                        "spikeinterface",
+                        "0.105.5"
+                    ]
+                ],
+                "data_process": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            "data_process_postprocessing_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ]
+                ],
+                "metadata": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            
+                        ]
+                    ]
+                ],
+                "postprocessed": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            
+                        ]
+                    ]
+                ],
+                "versions_spikeinterface": [
+                    [
+                        "EPHYS_POSTPROCESSING",
+                        "spikeinterface",
+                        "0.105.5"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-21T16:09:40.966735213",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.4"
+        }
+    }
+}

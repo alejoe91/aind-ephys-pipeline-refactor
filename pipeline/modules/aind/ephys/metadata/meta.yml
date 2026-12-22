@@ -1,0 +1,80 @@
+name: "ephys_metadata"
+description: "Session-level AIND metadata of the results (from aind-ephys-results-collector): processing.json from every step's data process, the derived data_description.json, visualization_output.json and the session's other metadata JSONs. Only small JSON files are staged; every other result is published per job by the workflow."
+keywords:
+  - ephys
+  - electrophysiology
+  - metadata
+tools:
+  - "aind-data-schema":
+      description: "AIND metadata schema"
+      homepage: "https://github.com/AllenNeuralDynamics/aind-data-schema"
+      documentation: "https://aind-data-schema.readthedocs.io"
+      tool_dev_url: "https://github.com/AllenNeuralDynamics/aind-data-schema"
+      doi: ""
+      licence:
+        - "MIT"
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing the sample sheet row's information, e.g. `[ id:'<row id>' ]`
+    - session:
+        type: file
+        description: |
+          The session's metadata files (data_description.json, subject.json, ...), staged as ecephys_session/;
+          empty for input without metadata files
+        pattern: "*.json"
+    - jobs:
+        type: file
+        description: The job descriptions written by EPHYS_JOBDISPATCH (job_<recording>.json), one per job (the session name)
+        pattern: "job_*.json"
+    - data_process:
+        type: file
+        description: Every step's AIND data process record (the `data_process` topic)
+        pattern: "data_process_*.json"
+    - visualization:
+        type: file
+        description: The visualization links of every recording, from EPHYS_VISUALIZATION
+        pattern: "visualization_*.json"
+  - step_params:
+      type: string
+      description: |
+        JSON text of the step's parameters (`global_job_kwargs` and `results_collector`), written to params.json in the task
+output:
+  metadata:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing the sample sheet row's information, e.g. `[ id:'<row id>' ]`
+      - "*.json":
+          type: file
+          description: |
+            The derived asset's metadata: processing.json, data_description.json, visualization_output.json and the
+            session's other metadata files, copied
+          pattern: "*.json"
+  versions_aind_data_schema:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - aind-data-schema:
+          type: string
+          description: The name of the tool
+      - python -c "from importlib.metadata import version; print(version('aind-data-schema'))":
+          type: eval
+          description: The expression to obtain the version of the tool
+topics:
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - aind-data-schema:
+          type: string
+          description: The name of the tool
+      - python -c "from importlib.metadata import version; print(version('aind-data-schema'))":
+          type: eval
+          description: The expression to obtain the version of the tool
+authors:
+  - "@alejoe91"
+maintainers:
+  - "@alejoe91"

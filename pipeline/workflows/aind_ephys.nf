@@ -12,19 +12,19 @@
 // Results layout: with one row, the session's results at the top of outputDir; with several, each under <row id>/
 // (meta.out, the prefix of every published path)
 //
-include { EPHYS_JOB_DISPATCH     } from '../modules/local/ephys/jobdispatch'
-include { EPHYS_PREPROCESSING    } from '../modules/local/ephys/preprocessing'
-include { EPHYS_POSTPROCESSING   } from '../modules/local/ephys/postprocessing'
-include { EPHYS_CURATION         } from '../modules/local/ephys/curation'
-include { EPHYS_VISUALIZATION    } from '../modules/local/ephys/visualization'
-include { EPHYS_METADATA         } from '../modules/local/ephys/metadata'
-include { EPHYS_QUALITYCONTROL   } from '../modules/local/ephys/qualitycontrol'
-include { EPHYS_QCCOLLECTOR      } from '../modules/local/ephys/qccollector'
+include { EPHYS_JOBDISPATCH      } from '../modules/aind/ephys/jobdispatch/main'
+include { EPHYS_PREPROCESSING    } from '../modules/aind/ephys/preprocessing/main'
+include { EPHYS_POSTPROCESSING   } from '../modules/aind/ephys/postprocessing/main'
+include { EPHYS_CURATION         } from '../modules/aind/ephys/curation/main'
+include { EPHYS_VISUALIZATION    } from '../modules/aind/ephys/visualization/main'
+include { EPHYS_METADATA         } from '../modules/aind/ephys/metadata/main'
+include { EPHYS_QUALITYCONTROL   } from '../modules/aind/ephys/qualitycontrol/main'
+include { EPHYS_QCCOLLECTOR      } from '../modules/aind/ephys/qccollector/main'
 include { EPHYS_PROVENANCE       } from '../modules/local/ephys/provenance'
-include { NWB_LFP                } from '../modules/local/nwb/lfp'
-include { NWB_ECEPHYS            } from '../modules/local/nwb/ecephys'
-include { NWB_UNITS              } from '../modules/local/nwb/units'
-include { SPIKESORT              } from '../subworkflows/local/spikesort'
+include { NWB_LFP                } from '../modules/aind/nwb/lfp/main'
+include { NWB_ECEPHYS            } from '../modules/aind/nwb/ecephys/main'
+include { NWB_UNITS              } from '../modules/aind/nwb/units/main'
+include { SPIKESORT              } from '../subworkflows/aind/spikesort/main'
 
 workflow AIND_EPHYS {
 
@@ -88,11 +88,11 @@ workflow AIND_EPHYS {
     )
 
     // Job dispatch (one task per row): its streams, split per recording segment and shank (job_<recording>.json)
-    EPHYS_JOB_DISPATCH ( ch_rows, stepParams( [ 'job_dispatch' ] ) )
+    EPHYS_JOBDISPATCH ( ch_rows, stepParams( [ 'job_dispatch' ] ) )
     // one item per job, so every following step runs per shank. meta: id (the recording, which names every output),
     // row (the sample sheet row's id), out (its results prefix), stream, segment and shank (null when not split),
     // row_jobs and stream_jobs (the row's and the stream's number of jobs) and row_streams (the row's number of streams)
-    def ch_jobs = EPHYS_JOB_DISPATCH.out.jobs.flatMap { meta, jobs ->
+    def ch_jobs = EPHYS_JOBDISPATCH.out.jobs.flatMap { meta, jobs ->
         def row_jobs = [jobs].flatten()
         def metas = row_jobs.collect { job -> jobMeta( meta, job, row_jobs.size() ) }
         def stream_jobs = metas.countBy { m -> m.stream }
@@ -101,7 +101,7 @@ workflow AIND_EPHYS {
         }
     }
     // every job file of a row, for the steps that run once per row (metadata, NWB)
-    def ch_row_jobs = EPHYS_JOB_DISPATCH.out.jobs
+    def ch_row_jobs = EPHYS_JOBDISPATCH.out.jobs
 
     // Preprocessing (one task per job): its outputs are the job's own, keyed by the job's meta
     EPHYS_PREPROCESSING ( ch_jobs.map { meta, job -> [ meta, job ] + rowFiles[meta.row] }, stepParams( [ 'preprocessing' ] ) )

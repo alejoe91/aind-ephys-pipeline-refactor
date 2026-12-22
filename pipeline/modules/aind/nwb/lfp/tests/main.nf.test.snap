@@ -1,0 +1,51 @@
+{
+    "stream - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "test_stream"
+                        },
+                        [
+                            [
+                                
+                            ]
+                        ]
+                    ]
+                ],
+                "1": [
+                    [
+                        "NWB_LFP",
+                        "pynwb",
+                        "4.2.0"
+                    ]
+                ],
+                "lfp": [
+                    [
+                        {
+                            "id": "test_stream"
+                        },
+                        [
+                            [
+                                
+                            ]
+                        ]
+                    ]
+                ],
+                "versions_pynwb": [
+                    [
+                        "NWB_LFP",
+                        "pynwb",
+                        "4.2.0"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-21T16:10:03.516179077",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.4"
+        }
+    }
+}

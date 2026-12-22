@@ -1,0 +1,81 @@
+{
+    "preprocessed job - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            
+                        ],
+                        [
+                            
+                        ],
+                        [
+                            "data_process_spikesorting_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ],
+                        "ok"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            "data_process_spikesorting_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ]
+                ],
+                "2": [
+                    [
+                        "SPYKINGCIRCUS2_SPIKESORT",
+                        "spikeinterface",
+                        "0.105.5"
+                    ]
+                ],
+                "data_process": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            "data_process_spikesorting_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ]
+                ],
+                "sorted": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            
+                        ],
+                        [
+                            
+                        ],
+                        [
+                            "data_process_spikesorting_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ],
+                        "ok"
+                    ]
+                ],
+                "versions_spikeinterface": [
+                    [
+                        "SPYKINGCIRCUS2_SPIKESORT",
+                        "spikeinterface",
+                        "0.105.5"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-21T16:10:09.880009563",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.4"
+        }
+    }
+}

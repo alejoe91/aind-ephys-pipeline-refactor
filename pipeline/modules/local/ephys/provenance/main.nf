@@ -3,6 +3,8 @@ process EPHYS_PROVENANCE {
     tag "${meta.id}"
     label 'process_single'
 
+    container "ghcr.io/allenneuraldynamics/aind-ephys-pipeline-base:1.5.3"
+
     input:
     tuple val(meta), val(provenance_json)
 

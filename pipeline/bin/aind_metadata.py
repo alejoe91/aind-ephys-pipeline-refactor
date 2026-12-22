@@ -147,8 +147,11 @@ def run() -> None:
         with open(visualization_json_file, "r") as f:
             visualization_dict = json.load(f)
         visualization_output[recording_name] = visualization_dict
-    with open(results_folder / "visualization_output.json", "w") as f:
-        json.dump(visualization_output, f, indent=4)
+    if len(visualization_output) > 0:
+        with open(results_folder / "visualization_output.json", "w") as f:
+            json.dump(visualization_output, f, indent=4)
+    else:
+        logging.info("\tNo visualization links found. Skipping visualization_output.json")
 
     # PROCESSING
     logging.info("Generating processing metadata")

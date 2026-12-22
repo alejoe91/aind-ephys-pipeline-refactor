@@ -45,7 +45,7 @@ flowchart LR
     end
 
     profiles["Profiles<br/>docker / apptainer / singularity"]
-    containers["Containers<br/>5 images on ghcr.io<br/>(modules/local)"]
+    containers["Modules and containers<br/>aind-ephys-modules<br/>5 images on ghcr.io"]
     models["ML models<br/>UnitRefine classifiers<br/>(Hugging Face)"]
 
     input --> pipeline

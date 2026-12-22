@@ -1,0 +1,39 @@
+nextflow_process {
+
+    name "Test Process EPHYS_QCCOLLECTOR"
+    script "../main.nf"
+    process "EPHYS_QCCOLLECTOR"
+
+    tag "modules"
+    tag "modules_aind"
+    tag "ephys"
+    tag "ephys/qccollector"
+
+    // shortcut: a stub test only (placeholder inputs, tests/data); add a test on a real session (e.g. the NWB test
+    // file of aind-ephys-pipeline) once the test data has a home
+    test("row - stub") {
+
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id:'test_session' ],
+                    file("${baseDir}/tests/data/ephys_qccollector_quality_control_test_recording.json", checkIfExists: true),
+                    file("${baseDir}/tests/data/ephys_qccollector_quality_control_test_recording", checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            assertAll(
+                { assert snapshot(process.out).match() }
+            )
+        }
+
+    }
+
+}

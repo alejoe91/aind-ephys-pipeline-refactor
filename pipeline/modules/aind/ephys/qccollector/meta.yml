@@ -1,0 +1,73 @@
+name: "ephys_qccollector"
+description: "Merge the QC results (aind-ephys-qc-collector)"
+keywords:
+  - ephys
+  - electrophysiology
+  - qccollector
+tools:
+  - "aind-data-schema":
+      description: "AIND metadata schema"
+      homepage: "https://github.com/AllenNeuralDynamics/aind-data-schema"
+      documentation: "https://aind-data-schema.readthedocs.io"
+      tool_dev_url: "https://github.com/AllenNeuralDynamics/aind-data-schema"
+      doi: ""
+      licence:
+        - "MIT"
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing the sample sheet row's information, e.g. `[ id:'<row id>' ]`
+    - qc_json:
+        type: file
+        description: The row's quality control results, one per recording, from EPHYS_QUALITYCONTROL
+        pattern: "quality_control_*.json"
+    - qc_figures:
+        type: directory
+        description: The row's quality control figures, one folder per recording, from EPHYS_QUALITYCONTROL
+        pattern: "quality_control_*"
+output:
+  json:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing the sample sheet row's information, e.g. `[ id:'<row id>' ]`
+      - quality_control.json:
+          type: file
+          description: The row's quality control, every recording's results merged (aind-data-schema QualityControl)
+          pattern: "quality_control.json"
+  figures:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing the sample sheet row's information, e.g. `[ id:'<row id>' ]`
+      - quality_control:
+          type: directory
+          description: The quality control figures (.png, .pdf), one subfolder per recording
+          pattern: "quality_control"
+  versions_aind_data_schema:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - aind-data-schema:
+          type: string
+          description: The name of the tool
+      - python -c "from importlib.metadata import version; print(version('aind-data-schema'))":
+          type: eval
+          description: The expression to obtain the version of the tool
+topics:
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - aind-data-schema:
+          type: string
+          description: The name of the tool
+      - python -c "from importlib.metadata import version; print(version('aind-data-schema'))":
+          type: eval
+          description: The expression to obtain the version of the tool
+authors:
+  - "@alejoe91"
+maintainers:
+  - "@alejoe91"

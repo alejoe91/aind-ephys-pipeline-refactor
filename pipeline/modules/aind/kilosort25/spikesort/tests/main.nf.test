@@ -1,0 +1,41 @@
+nextflow_process {
+
+    name "Test Process KILOSORT25_SPIKESORT"
+    script "../main.nf"
+    process "KILOSORT25_SPIKESORT"
+
+    tag "modules"
+    tag "modules_aind"
+    tag "kilosort25"
+    tag "kilosort25/spikesort"
+
+    // shortcut: a stub test only (placeholder inputs, tests/data); add a test on a real session (e.g. the NWB test
+    // file of aind-ephys-pipeline) once the test data has a home
+    test("preprocessed job - stub") {
+
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id:'test_recording' ],
+                    file("${baseDir}/tests/data/spikesort_preprocessed_test_recording.json", checkIfExists: true),
+                    [],
+                    []
+                ]
+                input[1] = '{"global_job_kwargs": {}, "preprocessing": {"motion_correction": {}}, "spikesorting": {"sorter": "kilosort25", "kilosort25": {}}}'
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            assertAll(
+                { assert snapshot(process.out).match() }
+            )
+        }
+
+    }
+
+}

@@ -1,0 +1,139 @@
+{
+    "job - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            [
+                                
+                            ],
+                            "preprocessed_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ],
+                        [
+                            "binary_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ],
+                        [
+                            
+                        ],
+                        [
+                            "preprocessedviz_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ],
+                        [
+                            "data_process_preprocessing_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ],
+                        "ok"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            
+                        ]
+                    ]
+                ],
+                "2": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            "data_process_preprocessing_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ]
+                ],
+                "3": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            
+                        ]
+                    ]
+                ],
+                "4": [
+                    [
+                        "EPHYS_PREPROCESSING",
+                        "spikeinterface",
+                        "0.105.5"
+                    ]
+                ],
+                "data_process": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            "data_process_preprocessing_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ]
+                ],
+                "metadata": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            
+                        ]
+                    ]
+                ],
+                "motioncorrected": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            
+                        ]
+                    ]
+                ],
+                "recording": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            [
+                                
+                            ],
+                            "preprocessed_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ],
+                        [
+                            "binary_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ],
+                        [
+                            
+                        ],
+                        [
+                            "preprocessedviz_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ],
+                        [
+                            "data_process_preprocessing_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ],
+                        "ok"
+                    ]
+                ],
+                "versions_spikeinterface": [
+                    [
+                        "EPHYS_PREPROCESSING",
+                        "spikeinterface",
+                        "0.105.5"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-21T16:09:44.140545666",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.4"
+        }
+    }
+}

@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/subworkflows/yaml-schema.json
+name: "spikesort"
+description: |
+  Spike sorting of every preprocessed job with the chosen sorter: one branch per sorter (Kilosort2.5, Kilosort4,
+  SpykingCircus2, Lupin, DARTsort), each running on every job
+keywords:
+  - ephys
+  - electrophysiology
+  - spikesort
+  - kilosort
+  - spykingcircus
+components:
+  - kilosort25/spikesort
+  - kilosort4/spikesort
+  - spykingcircus2/spikesort
+  - lupin/spikesort
+  - dartsort/spikesort
+input:
+  - sorter:
+      type: string
+      description: |
+        The spike sorter: kilosort25, kilosort4, spykingcircus2, lupin or dartsort
+  - ch_input:
+      type: file
+      description: |
+        The preprocessed jobs, one item per job (EPHYS_PREPROCESSING)
+        Structure: [ val(meta), path(preprocessed), path(binary), path(motion) ]
+      pattern: "preprocessed_*"
+  - step_params:
+      type: string
+      description: |
+        JSON text of the sorter's parameters (`global_job_kwargs`, `preprocessing`, `spikesorting.sorter` and
+        `spikesorting.<sorter>`), written to params.json in each task
+output:
+  - sorted:
+      type: directory
+      description: |
+        The sorting of every job, with its status: `skipped` when the job could not be sorted (its sorted folder
+        then holds only error.txt), otherwise `ok`
+        Structure: [ val(meta), path(spikesorted_<recording>), [ path(spikesortedmotion_<recording>) ] (Kilosort4 only),
+        [ path(data_process_spikesorting_<recording>.json) ], val(status) ]
+      pattern: "spikesorted_*"
+authors:
+  - "@alejoe91"
+maintainers:
+  - "@alejoe91"

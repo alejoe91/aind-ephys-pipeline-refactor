@@ -1,0 +1,139 @@
+{
+    "analyzer location - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            "unit_labels_test_recording.csv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ],
+                        [
+                            "curation_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ],
+                        [
+                            [
+                                "curation.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                            ]
+                        ]
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        "/tmp/postprocessed_test_recording.zarr"
+                    ]
+                ],
+                "2": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            "unit_merges_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ]
+                ],
+                "3": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            
+                        ]
+                    ]
+                ],
+                "4": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            "data_process_curation_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ]
+                ],
+                "5": [
+                    [
+                        "EPHYS_CURATION",
+                        "spikeinterface",
+                        "0.105.5"
+                    ]
+                ],
+                "analyzer": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        "/tmp/postprocessed_test_recording.zarr"
+                    ]
+                ],
+                "curated": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            "unit_labels_test_recording.csv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ],
+                        [
+                            "curation_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ],
+                        [
+                            [
+                                "curation.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                            ]
+                        ]
+                    ]
+                ],
+                "data_process": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            "data_process_curation_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ]
+                ],
+                "merges": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            "unit_merges_test_recording.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ]
+                ],
+                "mock": [
+                    [
+                        {
+                            "id": "test_recording"
+                        },
+                        [
+                            
+                        ]
+                    ]
+                ],
+                "versions_spikeinterface": [
+                    [
+                        "EPHYS_CURATION",
+                        "spikeinterface",
+                        "0.105.5"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-21T16:09:31.370861167",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.4"
+        }
+    }
+}

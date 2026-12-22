@@ -1,0 +1,53 @@
+{
+    "session - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "test_session"
+                        },
+                        [
+                            "job_test_session-ProbeA_recording1_group0.json:md5,d41d8cd98f00b204e9800998ecf8427e",
+                            "job_test_session-ProbeA_recording1_group1.json:md5,d41d8cd98f00b204e9800998ecf8427e",
+                            "job_test_session-ProbeB_recording1_group0.json:md5,d41d8cd98f00b204e9800998ecf8427e",
+                            "job_test_session-ProbeB_recording1_group1.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ]
+                ],
+                "1": [
+                    [
+                        "EPHYS_JOBDISPATCH",
+                        "spikeinterface",
+                        "0.105.5"
+                    ]
+                ],
+                "jobs": [
+                    [
+                        {
+                            "id": "test_session"
+                        },
+                        [
+                            "job_test_session-ProbeA_recording1_group0.json:md5,d41d8cd98f00b204e9800998ecf8427e",
+                            "job_test_session-ProbeA_recording1_group1.json:md5,d41d8cd98f00b204e9800998ecf8427e",
+                            "job_test_session-ProbeB_recording1_group0.json:md5,d41d8cd98f00b204e9800998ecf8427e",
+                            "job_test_session-ProbeB_recording1_group1.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ]
+                ],
+                "versions_spikeinterface": [
+                    [
+                        "EPHYS_JOBDISPATCH",
+                        "spikeinterface",
+                        "0.105.5"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-21T16:09:34.589023842",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.4"
+        }
+    }
+}

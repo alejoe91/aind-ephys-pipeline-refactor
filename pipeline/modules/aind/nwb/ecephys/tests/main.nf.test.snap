@@ -1,0 +1,43 @@
+{
+    "row - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "test_session"
+                        },
+                        "ecephys_session_block0_recording1.nwb:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "1": [
+                    [
+                        "NWB_ECEPHYS",
+                        "pynwb",
+                        "4.2.0"
+                    ]
+                ],
+                "nwb": [
+                    [
+                        {
+                            "id": "test_session"
+                        },
+                        "ecephys_session_block0_recording1.nwb:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "versions_pynwb": [
+                    [
+                        "NWB_ECEPHYS",
+                        "pynwb",
+                        "4.2.0"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-21T16:10:00.235310757",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.4"
+        }
+    }
+}

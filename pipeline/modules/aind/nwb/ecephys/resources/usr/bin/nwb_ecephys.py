@@ -1,0 +1,517 @@
+#!/usr/bin/env python
+# nwb_ecephys step of the AIND ephys pipeline
+# MIT License, Copyright (c) 2023 Allen Institute for Neural Dynamics (see LICENSE at the repository root)
+# Inputs are passed as arguments (staged by Nextflow in the task directory); outputs are written there.
+import exit_codes
+import argparse
+""" Writes RAW ephys and LFP to an NWB file """
+
+import sys
+import warnings
+from pathlib import Path
+import numpy as np
+import json
+import time
+import logging
+import datetime as dt
+from datetime import datetime
+from uuid import uuid4
+
+import spikeinterface as si
+import spikeinterface.extractors as se
+import spikeinterface.preprocessing as spre
+import probeinterface as pi
+
+from neo.rawio import OpenEphysBinaryRawIO
+
+from neuroconv.tools.nwb_helpers import (
+    configure_backend,
+    get_default_backend_configuration,
+)
+from neuroconv.tools.spikeinterface.spikeinterface import (
+    add_recording_to_nwbfile,
+    add_recording_metadata_to_nwbfile
+)
+
+from pynwb import NWBHDF5IO, NWBFile
+from pynwb.file import Device
+from hdmf_zarr import NWBZarrIO
+
+# for NWB Zarr, let's use built-in compressors, so thay can be read without Python
+from numcodecs import Blosc
+
+from aind_nwb_utils.utils import get_ephys_devices_from_metadata
+
+warnings.filterwarnings("ignore")
+
+
+# default compressors
+default_electrical_series_compressors = dict(hdf5="gzip", zarr=Blosc(cname="zstd", clevel=9, shuffle=Blosc.BITSHUFFLE))
+
+# default event line from open ephys
+cli = argparse.ArgumentParser(description="nwb_ecephys step of the AIND ephys pipeline", allow_abbrev=False)
+cli.add_argument("--session", dest="session", required=True)
+cli.add_argument("--job", dest="job", nargs="+", required=True)
+cli.add_argument("--lfp", dest="lfp", nargs="*", default=[])   # the LFP Zarrs from NWB_LFP (read in place)
+cli.add_argument("--params", dest="params", required=True)   # this step's parameters, params.json written by the module
+cli.add_argument("--n-jobs", dest="n_jobs", type=int, required=True)   # the task's CPUs (Nextflow task.cpus)
+cli_args = cli.parse_args()
+
+# Nextflow stages every input into the task directory; outputs are written there too
+data_folder = Path(".")
+
+INTER_SAMPLE_SHIFT_DESCRIPTION = (
+    "Sampling time offset of the channel within a sample period (ADC multiplexing), as a fraction of a sample."
+)
+results_folder = Path(".")
+
+
+def run() -> None:
+    """Entrypoint for the NWB packaging ecephys step."""
+    t_export_start = time.perf_counter()
+
+    with open(cli_args.params, "r") as f:
+        full_params = json.load(f)
+    nwb_ecephys_params = full_params["nwb_ecephys"]
+
+    NWB_BACKEND = nwb_ecephys_params.get("backend", "zarr")
+    STUB_TEST = nwb_ecephys_params.get("stub", False)
+    STUB_SECONDS = float(nwb_ecephys_params.get("stub_seconds", 10))
+    WRITE_LFP = nwb_ecephys_params.get("write_lfp", True)
+    WRITE_RAW = nwb_ecephys_params.get("write_raw", False)
+    lfp_zarrs = {p.rstrip("/").rsplit("/", 1)[-1]: p.rstrip("/") for p in cli_args.lfp}
+
+    # parallel jobs: the task's CPUs
+    N_JOBS = cli_args.n_jobs
+    job_kwargs = {**full_params.get("global_job_kwargs", {}), "n_jobs": N_JOBS}
+    si.set_global_job_kwargs(**job_kwargs)
+
+    # setup logging before any other logging call
+    logging.basicConfig(level="INFO", stream=sys.stdout, format="%(message)s")
+
+    logging.info("Begin processing...", extra={"event_type": "stage_start"})
+    logging.info("\n\nNWB EXPORT ECEPHYS")
+
+    logging.info(f"Running NWB conversion with the following parameters:")
+    logging.info(f"Stub test: {STUB_TEST}")
+    logging.info(f"Stub seconds: {STUB_SECONDS}")
+    logging.info(f"Write LFP: {WRITE_LFP}")
+    logging.info(f"Write RAW: {WRITE_RAW}")
+    logging.info(f"LFP from NWB_LFP: {len(lfp_zarrs)}")
+
+    logging.info(f"NWB backend: {NWB_BACKEND}")
+    if NWB_BACKEND == "zarr":
+        io_class = NWBZarrIO
+    else:
+        io_class = NWBHDF5IO
+
+    job_json_files = [p for p in map(Path, cli_args.job) if "job" in p.name]
+    job_dicts = []
+    for job_json_file in job_json_files:
+        with open(job_json_file) as f:
+            job_dict = json.load(f)
+        job_dicts.append(job_dict)
+    logging.info(f"Found {len(job_dicts)} JSON job files")
+
+    # we create a result NWB file for each experiment/recording
+    session_names = np.unique([job_dict["session_name"] for job_dict in job_dicts])
+
+    for session_name in session_names:
+        logging.info(f"Session: {session_name}")
+        # filter job_dicts for this session
+        job_dicts_session = [jd for jd in job_dicts if jd["session_name"] == session_name]
+        input_folder = job_dicts_session[0].get("input_folder")
+        # the metadata JSONs live in the session folder, which can differ from the raw data input folder
+        data_description_jsons = [
+            p / "data_description.json"
+            for p in map(Path, [cli_args.session])
+            if "ecephys" in p.name and (p / "data_description.json").exists()
+        ]
+        if len(data_description_jsons) > 0:
+            input_folder = data_description_jsons[0].parent
+
+        recording_names = [job_dict["recording_name"] for job_dict in job_dicts_session]
+
+        # find blocks and recordings
+        block_ids = []
+        recording_ids = []
+        stream_names = []
+        # (block, recording) pairs that actually exist: not all streams/recordings are present in every block
+        existing_block_recordings = set()
+        for recording_name in recording_names:
+            if "group" in recording_name:
+                block_str = recording_name.split("_")[0]
+                recording_str = recording_name.split("_")[-2]
+                stream_name = "_".join(recording_name.split("_")[1:-2])
+            else:
+                block_str = recording_name.split("_")[0]
+                recording_str = recording_name.split("_")[-1]
+                stream_name = "_".join(recording_name.split("_")[1:-1])
+
+            existing_block_recordings.add((block_str, recording_str))
+            if block_str not in block_ids:
+                block_ids.append(block_str)
+            if recording_str not in recording_ids:
+                recording_ids.append(recording_str)
+            if stream_name not in stream_names:
+                stream_names.append(stream_name)
+        # note: in case of groups, we will need to aggregate the data for each stream into a single recording
+        streams_to_process = []
+        for stream_name in stream_names:
+            # Skip NI-DAQ
+            if "NI-DAQ" in stream_name:
+                continue
+            # LFP are handled later
+            if "LFP" in stream_name:
+                continue
+            streams_to_process.append(stream_name)
+
+        block_ids = sorted(block_ids)
+        recording_ids = sorted(recording_ids)
+        streams_to_process = sorted(streams_to_process)
+
+        logging.info(f"Number of NWB files to write: {len(block_ids) * len(recording_ids)}")
+
+        logging.info(f"Number of streams to write for each file: {len(streams_to_process)}")
+
+        # Construct 1 nwb file per experiment - streams are concatenated!
+        nwb_output_files = []
+        electrical_series_to_configure = []
+        nwb_output_files = []
+        for block_index, block_str in enumerate(block_ids):
+            for segment_index, recording_str in enumerate(recording_ids):
+                if (block_str, recording_str) not in existing_block_recordings:
+                    logging.info(f"No recordings found for {block_str} - {recording_str}. Skipping")
+                    continue
+                # add recording/experiment id if needed
+                nwbfile = None
+                # if no input file, create a new one
+                nwb_file_name = f"{session_name}_{block_str}_{recording_str}"
+
+                    
+                if input_folder is not None:
+                    try:
+                        from aind_nwb_utils.utils import create_base_nwb_file
+                        nwbfile = create_base_nwb_file(Path(input_folder))
+                    except Exception as e:
+                        exit_codes.raise_if_retryable(e)   # out of memory / S3 errors: fail the task so Nextflow retries it
+                        logging.info(f"Failed to create base NWB file from metadata: {e}")
+
+                if nwbfile is None:
+                    from pynwb.testing.mock.file import mock_Subject
+                    logging.info(f"Creating NWB file with info.")
+                    
+                    subject = mock_Subject()
+                    timezone_info = datetime.now(dt.timezone.utc).astimezone().tzinfo
+                    session_start_date_time = datetime.now().replace(
+                        tzinfo=timezone_info
+                    )
+                    institution = None
+                    session_id = session_name
+                    asset_name = session_id
+
+                    # Store and write NWB file
+                    nwbfile = NWBFile(
+                        session_description="NWB file generated by AIND pipeline",
+                        identifier=str(uuid4()),
+                        session_start_time=session_start_date_time,
+                        institution=institution,
+                        subject=subject,
+                        session_id=session_id,
+                    )
+
+                # a new file (the refactor never appends to an input NWB file)
+                if nwbfile.experiment_description is None:
+                    nwbfile.experiment_description = (
+                        "Extracellular electrophysiology recording processed with the AIND ephys pipeline."
+                    )
+                if nwbfile.keywords is None:
+                    nwbfile.keywords = ["extracellular electrophysiology", "spike sorting"]
+                if nwbfile.subject is not None and nwbfile.subject.description is None:
+                    nwbfile.subject.description = f"Experimental subject {nwbfile.subject.subject_id}"
+
+                # add suffix for stub test
+                if STUB_TEST:
+                    nwb_file_name = f"{nwb_file_name}_stub"
+
+                nwbfile_output_path = results_folder / f"{nwb_file_name}.nwb"
+
+                # Find probe devices (this will only work for AIND)
+                devices_from_metadata, target_locations = None, None
+                add_probe_device_from_rig = False
+                if input_folder is not None:
+                    devices_from_metadata, target_locations = get_ephys_devices_from_metadata(
+                        input_folder
+                    )
+
+                probe_device_names = []
+                for stream_index, stream_name in enumerate(streams_to_process):
+                    recording_name = f"{block_str}_{stream_name}_{recording_str}"
+                    logging.info(f"Processing {recording_name}")
+
+                    # load JSON and recordings
+                    # we need lists because multiple groups are saved to different JSON files
+                    recording_job_dicts = []
+                    for job_dict in job_dicts_session:
+                        if recording_name in job_dict["recording_name"]:
+                            logging.info(f"Found {recording_name} in job dict: {job_dict['recording_name']}")
+                            recording_job_dicts.append(job_dict)
+
+                    recordings = []
+                    if len(recording_job_dicts) == 0:
+                        logging.info(f"\t{recording_name} not found in job dicts. Skipping")
+                        continue
+                    logging.info(f"\tLoading {recording_name} from {len(recording_job_dicts)} JSON files")
+                    if len(recording_job_dicts) > 1:
+                        # in case of multiple groups, sort by group names
+                        sort_idxs = np.argsort([jd["recording_name"] for jd in recording_job_dicts])
+                        recording_job_dicts_sorted = np.array(recording_job_dicts)[sort_idxs]
+                    else:
+                        recording_job_dicts_sorted = recording_job_dicts
+                    for recording_job_dict in recording_job_dicts_sorted:
+                        recording = exit_codes.retry_transient(si.load, recording_job_dict["recording_dict"], base_folder=data_folder)
+                        recording_name = recording_job_dict["recording_name"]
+                        skip_times = recording_job_dict.get("skip_times", False)
+                        if skip_times:
+                            recording.reset_times()
+                        if recording.get_dtype().kind == "u":
+                            logging.info(
+                                f"Recording has unsigned integer dtype {recording.get_dtype()}. "
+                                "Converting to signed integer."
+                            )
+                            recording = spre.unsigned_to_signed(recording)
+                        recordings.append(recording)
+
+                        logging.info(f"\t\t{recording_job_dict['recording_name']}")
+
+                    # for multiple groups, aggregate channels
+                    if len(recording_job_dicts_sorted) > 1:
+                        logging.info(f"\t\tAggregating channels from {len(recordings)} groups")
+                        recording = si.aggregate_channels(recordings)
+                        # remove aggregation key property, since it causes typing issue in NWB export
+                        if "aggregation_key" in recording.get_property_keys():
+                            recording.delete_property("aggregation_key")
+
+                    if STUB_TEST:
+                        end_frame = int(STUB_SECONDS * recording.sampling_frequency)
+                        recording = recording.frame_slice(start_frame=0, end_frame=end_frame)
+
+                    # neuroconv writes rel_x/rel_y from the "location" property, which a recording saved by
+                    # spikeinterface<0.105 keeps unchanged when its probe is replaced
+                    if recording.has_probe():
+                        recording.set_property("location", recording.get_channel_locations())
+
+                    logging.info(f"\tAdding probe information from recording metadata")
+                    probegroup = recording.get_probegroup()
+                    electrode_group_location = "unknown"
+
+                    if len(probegroup.probes) > 1:
+                        model_names = [probe.model_name for probe in probegroup.probes]
+                        model_descriptions = [probe.description for probe in probegroup.probes]
+                        probe_names = [probe.name for probe in probegroup.probes]
+                        model_name = model_names[0] if len(set(model_names)) == 1 else None
+                        model_description = model_descriptions[0] if len(set(model_descriptions)) == 1 else None
+                        probe_name = probe_names[0] if len(set(probe_names)) == 1 else None
+                        probe_manufacturers = [probe.manufacturer for probe in probegroup.probes]
+                        probe_manufacturer = probe_manufacturers[0] if len(set(probe_manufacturers)) == 1 else None
+                        serial_numbers = [probe.serial_number for probe in probegroup.probes]
+                        serial_number = serial_numbers[0] if len(set(serial_numbers)) == 1 else None
+                        electrode_group_locations = [
+                            probe.annotations.get("electrode_group_location", "unknown")
+                            for probe in probegroup.probes
+                        ]
+                        electrode_group_location = electrode_group_locations[0] if len(set(electrode_group_locations)) == 1 else None
+                    else:
+                        probe = probegroup.probes[0]
+                        model_name = probe.model_name
+                        model_description = probe.description
+                        probe_name = probe.name
+                        probe_manufacturer = probe.manufacturer
+                        serial_number = probe.serial_number
+                        electrode_group_location = probe.annotations.get("electrode_group_location", "unknown")
+
+                    # 1. Look for AIND devices in metadata and use them if they match the stream name
+                    probe_device_name = None
+                    if devices_from_metadata:
+                        for device_name, device in devices_from_metadata.items():
+                            # find probe device name associated to stream
+                            probe_no_spaces = device_name.replace(" ", "")
+                            if probe_no_spaces in stream_name:
+                                probe_device_name = device_name
+                                electrode_group_location = target_locations.get(device_name, "unknown")
+                                logging.info(
+                                    f"\tFound device from metadata: {probe_device_name} at location {electrode_group_location}"
+                                )
+                                # 1a. Apply fix for Quad Base probes to get probe device name from probe metadata instead of rig.json,
+                                # since rig.json has the same name for all shanks but we need to differentiate them
+                                if (model_name is not None and "Quad Base" in model_name) or \
+                                    (model_description is not None and "Quad Base" in model_description):
+                                    logging.info(f"Detected Quad Base: changing name from {probe_device_name} to {probe_name}")
+                                    probe_device_name = probe_name
+                                break
+
+                    # 2. If no metadata devices, use probeinterface probes info from recording annotations
+                    if probe_device_name is None:
+                        probe_device_name = probe_name or model_name or "Probe"
+                        logging.info(f"\tAdding probe information from recording metadata")
+
+                    # 3. Add probe to NWB
+                    probe_device_manufacturer = probe_manufacturer
+                    probe_model_name = model_name
+                    probe_serial_number = serial_number
+                    probe_description = model_description
+                    probe_device_description = ""
+
+                    if probe_model_name is not None:
+                        probe_device_description += f"Model: {probe_model_name}"
+                    if probe_serial_number is not None:
+                        if len(probe_device_description) > 0:
+                            probe_device_description += " - "
+                        probe_device_description += f"Serial number: {probe_serial_number}"
+                    if probe_description is not None:
+                        if len(probe_device_description) > 0:
+                            probe_device_description += " - "
+                        probe_device_description += f"Description: {probe_description}"
+                    # this is needed to account for a case where multiple streams have the same device name
+                    if len(streams_to_process) > 1 and probe_device_name in probe_device_names:
+                        probe_device_name = f"{probe_device_name}-{stream_index}"
+                    probe_device = Device(
+                        name=probe_device_name,
+                        description=probe_device_description,
+                        manufacturer=probe_device_manufacturer,
+                    )
+                    if probe_device_name not in nwbfile.devices:
+                        nwbfile.add_device(probe_device)
+                        logging.info(f"\tAdded probe device: {probe_device.name} - {probe_device.description}")
+                    probe_device_names.append(probe_device_name)
+
+                    # Add electrode metadata
+                    electrode_metadata = dict(
+                        Ecephys=dict(
+                            Device=[dict(name=probe_device_name)],
+                            Electrodes=[dict(name="inter_sample_shift", description=INTER_SAMPLE_SHIFT_DESCRIPTION)],
+                        )
+                    )
+                    # Add channel properties (group_name property to associate electrodes with group)
+                    channel_groups = recording.get_channel_groups()
+                    if len(np.unique(channel_groups)) == 1:
+                        recording.set_channel_groups([probe_device_name] * recording.get_num_channels())
+                        electrode_groups_metadata = [
+                            dict(
+                                name=probe_device_name,
+                                description=f"Recorded electrodes from probe {probe_device_name}",
+                                location=electrode_group_location,
+                                device=probe_device_name,
+                            )
+                        ]
+                    else:
+                        recording.set_channel_groups([f"{probe_device_name}_group{g}" for g in channel_groups])
+                        channel_groups_unique = np.unique(recording.get_channel_groups())
+                        electrode_groups_metadata = [
+                            dict(
+                                name=group,
+                                description=f"Recorded electrodes from group {group}",
+                                location=electrode_group_location,
+                                device=probe_device_name,
+                            )
+                            for group in channel_groups_unique
+                        ]
+                    electrode_metadata["Ecephys"]["ElectrodeGroup"] = electrode_groups_metadata
+
+                    if WRITE_RAW:
+                        electrical_series_name = f"ElectricalSeries{probe_device_name}"
+                        electrical_series_metadata = {
+                            electrical_series_name: dict(
+                                name=f"ElectricalSeries{probe_device_name}",
+                                description=f"Voltage traces from {probe_device_name}",
+                            )
+                        }
+                        electrode_metadata["Ecephys"].update(electrical_series_metadata)
+                        add_electrical_series_kwargs = dict(
+                            es_key=f"ElectricalSeries{probe_device_name}", write_as="raw"
+                        )
+
+                        logging.info(f"\tAdding RAW data for stream {stream_name} - segment {segment_index}")
+                        add_recording_to_nwbfile(
+                            recording=recording,
+                            nwbfile=nwbfile,
+                            metadata=electrode_metadata,
+                            always_write_timestamps=True,
+                            **add_electrical_series_kwargs,
+                        )
+                        electrical_series_to_configure.append(add_electrical_series_kwargs["es_key"])
+                    else:
+                        # always add recording electrodes, as they will be used by Units
+                        add_recording_metadata_to_nwbfile(recording=recording, nwbfile=nwbfile, metadata=electrode_metadata)
+
+                    if WRITE_LFP:
+                        electrical_series_name = f"ElectricalSeries{probe_device_name}-LFP"
+                        electrical_series_metadata = {
+                            electrical_series_name: dict(
+                                name=f"ElectricalSeries{probe_device_name}-LFP",
+                                description=f"LFP voltage traces from {probe_device_name}",
+                            )
+                        }
+                        electrode_metadata["Ecephys"].update(electrical_series_metadata)
+                        add_electrical_lfp_series_kwargs = dict(
+                            es_key=f"ElectricalSeries{probe_device_name}-LFP",
+                            write_as="lfp",
+                        )
+
+                        # the LFP computed per stream by NWB_LFP, read in place
+                        lfp_uri = lfp_zarrs.get(f"lfp_{block_str}_{stream_name}_{recording_str}.zarr")
+                        if lfp_uri is None:
+                            raise FileNotFoundError(f"No LFP from NWB_LFP for {block_str}_{stream_name}_{recording_str}")
+                        recording_lfp = exit_codes.retry_transient(si.load, lfp_uri)
+                        # name the electrode groups after the probe device, as for the recording
+                        lfp_groups = recording_lfp.get_channel_groups()
+                        if len(np.unique(lfp_groups)) == 1:
+                            recording_lfp.set_channel_groups([probe_device_name] * recording_lfp.get_num_channels())
+                        else:
+                            recording_lfp.set_channel_groups([f"{probe_device_name}_group{g}" for g in lfp_groups])
+                        if recording_lfp.has_probe():
+                            recording_lfp.set_property("location", recording_lfp.get_channel_locations())
+
+                        logging.info(f"\tAdding LFP recording {recording_lfp}")
+                        add_recording_to_nwbfile(
+                            recording=recording_lfp,
+                            nwbfile=nwbfile,
+                            metadata=electrode_metadata,
+                            always_write_timestamps=True,
+                            **add_electrical_lfp_series_kwargs,
+                        )
+                        electrical_series_to_configure.append(add_electrical_lfp_series_kwargs["es_key"])
+
+                logging.info(f"Added {len(probe_device_names)} streams")
+                logging.info(f"Configuring {NWB_BACKEND} backend")
+                backend_configuration = get_default_backend_configuration(nwbfile=nwbfile, backend=NWB_BACKEND)
+                es_compressor = default_electrical_series_compressors[NWB_BACKEND]
+
+                for key in backend_configuration.dataset_configurations.keys():
+                    if any([es_name in key for es_name in electrical_series_to_configure]) and "timestamps" not in key:
+                        backend_configuration.dataset_configurations[key].compression_method = es_compressor
+                configure_backend(nwbfile=nwbfile, backend_configuration=backend_configuration)
+
+                logging.info(f"Writing NWB file to {nwbfile_output_path}")
+                t_write_start = time.perf_counter()
+                # no input NWB file: we create a new one
+                nwbfile_output_path = results_folder / f"{nwb_file_name}.nwb"
+                # write the nwb file, one chunk at a time: hdmf-zarr's parallel write (number_of_jobs) skips iterators
+                # it cannot pickle, and neuroconv's SpikeInterfaceRecordingDataChunkIterator defines no pickling
+                with io_class(str(nwbfile_output_path), "w") as write_io:
+                    write_io.write(nwbfile)
+                t_write_end = time.perf_counter()
+                elapsed_time_write = np.round(t_write_end - t_write_start, 2)
+                logging.info(f"Writing time: {elapsed_time_write}s")
+                logging.info(f"Done writing {nwbfile_output_path}")
+                nwb_output_files.append(nwbfile_output_path)
+
+    t_export_end = time.perf_counter()
+    elapsed_time_export = np.round(t_export_end - t_export_start, 2)
+    logging.info(f"NWB EXPORT ECEPHYS time: {elapsed_time_export}s")
+    logging.info("Pipeline stage completed", extra={"event_type": "stage_complete"})
+
+
+if __name__ == "__main__":
+    # the failure becomes the exit code that tells Nextflow whether to retry (bin/exit_codes.py, conf/base.config)
+    exit_codes.run(run)

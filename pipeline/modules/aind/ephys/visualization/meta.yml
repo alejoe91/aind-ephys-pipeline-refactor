@@ -1,0 +1,116 @@
+name: "ephys_visualization"
+description: "\"Plots and Figpack visualizations (aind-ephys-visualization)\""
+keywords:
+  - ephys
+  - electrophysiology
+  - visualization
+tools:
+  - "spikeinterface":
+      description: "\"A unified framework for spike sorting\""
+      homepage: "https://github.com/SpikeInterface/spikeinterface"
+      documentation: "https://spikeinterface.readthedocs.io"
+      tool_dev_url: "https://github.com/SpikeInterface/spikeinterface"
+      doi: "10.7554/eLife.61834"
+      licence:
+        - "MIT"
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing the job's information, e.g. `[ id:'<recording name>' ]`
+    - job:
+        type: file
+        description: The job description written by EPHYS_JOBDISPATCH
+        pattern: "job_*.json"
+    - preprocessed:
+        type: file
+        description: The preprocessed recording; empty for a job skipped in preprocessing
+        pattern: "preprocessed_*"
+    - viz:
+        type: file
+        description: The visualization data written by EPHYS_PREPROCESSING
+        pattern: "preprocessedviz_*.json"
+    - motion:
+        type: directory
+        description: The motion estimated by preprocessing, when computed; may be empty
+        pattern: "motion_*"
+    - postprocessed:
+        type: string
+        description: |
+          The location of the sorting analyzer (path or s3:// URI), read in place; empty when the
+          job has none
+    - unit_labels:
+        type: file
+        description: The unit labels written by EPHYS_CURATION; may be empty
+        pattern: "unit_labels_*.csv"
+    - sorting_data_process:
+        type: file
+        description: The data process record of the spike sorting step; may be empty
+        pattern: "data_process_spikesorting_*.json"
+    - session:
+        type: file
+        description: |
+          The session's metadata files (data_description.json, subject.json, ...), staged as ecephys_session/;
+          empty for input without metadata files
+        pattern: "*.json"
+    - data:
+        type: directory
+        description: The raw session, staged as ecephys_data/; empty when the session is read in place by its s3:// URI
+  - step_params:
+      type: string
+      description: |
+        JSON text of the step's parameters (`global_job_kwargs` and `visualization`), written to params.json in the task
+output:
+  visualization:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing the job's information, e.g. `[ id:'<recording name>' ]`
+      - visualization_*.json:
+          type: file
+          description: The links to the job's figures (timeseries, drift, sorting summary)
+          pattern: "visualization_*.json"
+  data_process:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing the job's information, e.g. `[ id:'<recording name>' ]`
+      - data_process_visualization_*.json:
+          type: file
+          description: The AIND data process record of the step
+          pattern: "data_process_visualization_*.json"
+  versions_spikeinterface:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - spikeinterface:
+          type: string
+          description: The name of the tool
+      - python -c "from importlib.metadata import version; print(version('spikeinterface'))":
+          type: eval
+          description: The expression to obtain the version of the tool
+topics:
+  data_process:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing the job's information, e.g. `[ id:'<recording name>' ]`
+      - data_process_visualization_*.json:
+          type: file
+          description: The AIND data process record of the step, gathered by EPHYS_METADATA
+          pattern: "data_process_visualization_*.json"
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - spikeinterface:
+          type: string
+          description: The name of the tool
+      - python -c "from importlib.metadata import version; print(version('spikeinterface'))":
+          type: eval
+          description: The expression to obtain the version of the tool
+authors:
+  - "@alejoe91"
+maintainers:
+  - "@alejoe91"

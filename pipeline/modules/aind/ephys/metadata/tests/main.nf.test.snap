@@ -1,0 +1,51 @@
+{
+    "row - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "test_session"
+                        },
+                        [
+                            "data_description.json:md5,d41d8cd98f00b204e9800998ecf8427e",
+                            "processing.json:md5,d41d8cd98f00b204e9800998ecf8427e",
+                            "visualization_output.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ]
+                ],
+                "1": [
+                    [
+                        "EPHYS_METADATA",
+                        "aind-data-schema",
+                        "2.9.1"
+                    ]
+                ],
+                "metadata": [
+                    [
+                        {
+                            "id": "test_session"
+                        },
+                        [
+                            "data_description.json:md5,d41d8cd98f00b204e9800998ecf8427e",
+                            "processing.json:md5,d41d8cd98f00b204e9800998ecf8427e",
+                            "visualization_output.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ]
+                ],
+                "versions_aind_data_schema": [
+                    [
+                        "EPHYS_METADATA",
+                        "aind-data-schema",
+                        "2.9.1"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-21T16:09:37.799153771",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.4"
+        }
+    }
+}

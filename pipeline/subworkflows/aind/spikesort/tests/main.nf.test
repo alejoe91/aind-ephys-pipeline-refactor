@@ -1,0 +1,49 @@
+nextflow_workflow {
+
+    name "Test Subworkflow SPIKESORT"
+    script "../main.nf"
+    workflow "SPIKESORT"
+
+    tag "subworkflows"
+    tag "subworkflows_aind"
+    tag "subworkflows/spikesort"
+    tag "kilosort25"
+    tag "kilosort25/spikesort"
+    tag "kilosort4"
+    tag "kilosort4/spikesort"
+    tag "spykingcircus2"
+    tag "spykingcircus2/spikesort"
+    tag "lupin"
+    tag "lupin/spikesort"
+    tag "dartsort"
+    tag "dartsort/spikesort"
+
+    // shortcut: a stub test of the spykingcircus2 branch only (placeholder inputs, tests/data); the other branches
+    // run the same interface and have their own module tests
+    test("spykingcircus2 - preprocessed job - stub") {
+
+        options "-stub"
+
+        when {
+            workflow {
+                """
+                input[0] = 'spykingcircus2'
+                input[1] = channel.of([
+                    [ id:'test_recording' ],
+                    file("${baseDir}/tests/data/spikesort_preprocessed_test_recording.json", checkIfExists: true),
+                    [],
+                    []
+                ])
+                input[2] = '{"global_job_kwargs": {}, "preprocessing": {"motion_correction": {}}, "spikesorting": {"sorter": "spykingcircus2", "spykingcircus2": {}}}'
+                """
+            }
+        }
+
+        then {
+            assert workflow.success
+            assertAll(
+                { assert snapshot(workflow.out).match() }
+            )
+        }
+    }
+}
